@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Shree Maruti",
-    "slug": "shree-maruti-invoices",
+    "slug": "shreemaaruti",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -26,6 +26,12 @@
       "expo-sharing",
       "@react-native-community/datetimepicker",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d29a99c1-7eef-460b-918f-12c983da9075"
+      }
+    },
+    "owner": "suraja9s-team"
   }
 }
