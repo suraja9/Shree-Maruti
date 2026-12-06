@@ -163,7 +163,11 @@ export async function generateOrDownloadInvoicePdf(invoice, settings) {
   }
 
   const html = buildInvoicePdfHtml(invoice, settings);
-  const { uri } = await Print.printToFileAsync({ html });
+  const { uri } = await Print.printToFileAsync({
+    html,
+    width: 595,
+    height: 842,
+  });
   const tempFile = new File(uri);
   if (destFile.exists) {
     destFile.delete();

@@ -183,7 +183,11 @@ export async function exportReportPdf(reportData, companyName = 'SHREE MARUTI') 
     return { printedOnWeb: true };
   }
 
-  const { uri } = await Print.printToFileAsync({ html });
+  const { uri } = await Print.printToFileAsync({
+    html,
+    width: 595,
+    height: 842,
+  });
   const dest = new File(Paths.document, `shree_maruti_revenue_report_${Date.now()}.pdf`);
   if (dest.exists) dest.delete();
   await new File(uri).copy(dest);

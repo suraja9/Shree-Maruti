@@ -15,12 +15,9 @@ function formatAmountCell(value) {
 }
 
 /**
- * Generates the Tax Invoice HTML matching the reference Tax Invoice PDF layout:
- * - Navy TAX INVOICE banner + centered issuer header
- * - Split BILL TO | INVOICE DETAILS box
- * - Unified shipment table (SL. NO. | DATE | DOCKET NO. | WEIGHT | DEST | MODE | REMARKS | AMOUNT (₹))
- *   with integrated Taxable Value, ADD CGST/SGST (or IGST), and shaded Total row
- * - Split BANK ACCOUNT DETAILS | Authorised Signatory box + Page footer
+ * Generates the Tax Invoice HTML matching the reference Tax Invoice PDF layout.
+ * Uses explicit body padding (since Android expo-print ignores @page margins)
+ * and exact proportional column widths so spacing is clean on A4 PDF output.
  */
 export function buildInvoicePdfHtml(invoice, settings) {
   const company = settings?.company || {};
@@ -81,23 +78,28 @@ export function buildInvoicePdfHtml(invoice, settings) {
 <head>
   <meta charset="utf-8" />
   <style>
-    @page { size: A4; margin: 14mm; }
-    * { box-sizing: border-box; }
-    body {
-      font-family: Arial, Helvetica, sans-serif;
-      color: #1E293B;
+    @page { size: A4; margin: 0; }
+    * {
+      box-sizing: border-box;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+    html, body {
       margin: 0;
       padding: 0;
-      font-size: 11px;
-      line-height: 1.4;
       background: #FFFFFF;
+      color: #1E293B;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 10.5px;
+      line-height: 1.4;
     }
     .page-wrap {
       width: 100%;
+      padding: 28px 30px 24px;
     }
     .header-box {
       border: 1px solid #CBD5E1;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
     }
     .banner {
       background: #173B78;
@@ -105,35 +107,36 @@ export function buildInvoicePdfHtml(invoice, settings) {
       text-align: center;
       font-size: 15px;
       font-weight: 700;
-      letter-spacing: 1px;
-      padding: 9px 12px;
+      letter-spacing: 1.2px;
+      padding: 10px 14px;
     }
     .company-block {
       text-align: center;
-      padding: 10px 14px 12px;
+      padding: 12px 16px 14px;
       background: #FFFFFF;
     }
     .company-logo {
-      height: 36px;
+      height: 38px;
       width: auto;
       display: block;
-      margin: 0 auto 6px;
+      margin: 0 auto 7px;
     }
     .company-heading {
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       color: #0F172A;
       text-transform: uppercase;
-      margin-bottom: 4px;
+      margin-bottom: 5px;
+      line-height: 1.35;
     }
     .company-address {
-      font-size: 10px;
+      font-size: 9.5px;
       color: #334155;
       text-transform: uppercase;
-      margin-bottom: 3px;
+      margin-bottom: 4px;
     }
     .company-tax {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       color: #1E293B;
     }
@@ -142,35 +145,36 @@ export function buildInvoicePdfHtml(invoice, settings) {
       width: 100%;
       border: 1px solid #CBD5E1;
       border-collapse: collapse;
-      margin-bottom: 12px;
+      margin-bottom: 14px;
       background: #F8FAFC;
     }
     .info-col {
       display: table-cell;
       width: 50%;
-      padding: 10px 12px;
+      padding: 11px 14px;
       vertical-align: top;
     }
     .info-col-left {
       border-right: 1px solid #CBD5E1;
     }
     .col-heading {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
       color: #475569;
       text-transform: uppercase;
-      letter-spacing: 0.4px;
-      margin-bottom: 5px;
+      letter-spacing: 0.5px;
+      margin-bottom: 6px;
     }
     .cust-name {
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
       color: #0F172A;
-      margin-bottom: 2px;
+      margin-bottom: 3px;
     }
     .cust-line {
-      font-size: 10.5px;
+      font-size: 10px;
       color: #334155;
+      line-height: 1.45;
       margin-bottom: 2px;
     }
     .kv-table {
@@ -179,8 +183,8 @@ export function buildInvoicePdfHtml(invoice, settings) {
     }
     .kv-table td {
       border: none;
-      padding: 2px 0;
-      font-size: 10.5px;
+      padding: 3px 0;
+      font-size: 10px;
     }
     .kv-label {
       color: #475569;
@@ -193,32 +197,35 @@ export function buildInvoicePdfHtml(invoice, settings) {
     .main-table {
       width: 100%;
       border-collapse: collapse;
-      margin-bottom: 12px;
+      table-layout: fixed;
+      margin-bottom: 14px;
     }
     .main-table th {
       background: #173B78;
       color: #FFFFFF;
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 700;
       text-transform: uppercase;
-      padding: 7px 6px;
+      padding: 7px 5px;
       border: 1px solid #173B78;
+      line-height: 1.25;
     }
     .main-table td {
       border: 1px solid #CBD5E1;
-      padding: 5.5px 6px;
-      font-size: 10px;
+      padding: 6px 5px;
+      font-size: 9.5px;
       color: #1E293B;
+      word-wrap: break-word;
     }
     .summary-row td {
       background: #FFFFFF;
-      padding: 6px 8px;
-      font-size: 10.5px;
+      padding: 6.5px 7px;
+      font-size: 10px;
     }
     .grand-total-row td {
       background: #F1F5F9;
-      padding: 7px 8px;
-      font-size: 11px;
+      padding: 7.5px 7px;
+      font-size: 10.5px;
       font-weight: 700;
       color: #0F172A;
     }
@@ -233,12 +240,12 @@ export function buildInvoicePdfHtml(invoice, settings) {
       width: 100%;
       border: 1px solid #CBD5E1;
       border-collapse: collapse;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
     .bank-col {
       display: table-cell;
       width: 56%;
-      padding: 10px 12px;
+      padding: 11px 14px;
       border-right: 1px solid #CBD5E1;
       vertical-align: top;
       background: #F8FAFC;
@@ -246,13 +253,13 @@ export function buildInvoicePdfHtml(invoice, settings) {
     .sign-col {
       display: table-cell;
       width: 44%;
-      padding: 12px;
+      padding: 14px;
       vertical-align: middle;
       text-align: center;
       background: #FFFFFF;
     }
     .bank-title {
-      font-size: 10.5px;
+      font-size: 10px;
       font-weight: 700;
       color: #173B78;
       text-transform: uppercase;
@@ -264,27 +271,27 @@ export function buildInvoicePdfHtml(invoice, settings) {
     }
     .bank-table td {
       border: none;
-      padding: 1.5px 0;
-      font-size: 10px;
+      padding: 2px 0;
+      font-size: 9.5px;
     }
     .bank-lbl {
-      width: 110px;
+      width: 105px;
       font-weight: 700;
       color: #334155;
     }
     .bank-note {
-      margin-top: 7px;
-      font-size: 9.5px;
+      margin-top: 8px;
+      font-size: 9px;
       color: #475569;
     }
     .for-company {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       color: #0F172A;
-      margin-bottom: 48px;
+      margin-bottom: 52px;
     }
     .auth-sign {
-      font-size: 11px;
+      font-size: 10.5px;
       font-weight: 700;
       color: #1E293B;
     }
@@ -292,8 +299,8 @@ export function buildInvoicePdfHtml(invoice, settings) {
       display: table;
       width: 100%;
       border-top: 1px solid #E2E8F0;
-      padding-top: 6px;
-      font-size: 9.5px;
+      padding-top: 8px;
+      font-size: 9px;
       color: #64748B;
     }
     .footer-left { display: table-cell; text-align: left; }
@@ -342,6 +349,16 @@ export function buildInvoicePdfHtml(invoice, settings) {
     </div>
 
     <table class="main-table">
+      <colgroup>
+        <col style="width: 6%;" />
+        <col style="width: 13%;" />
+        <col style="width: 19%;" />
+        <col style="width: 8%;" />
+        <col style="width: 16%;" />
+        <col style="width: 11%;" />
+        <col style="width: 13%;" />
+        <col style="width: 14%;" />
+      </colgroup>
       <thead>
         <tr>
           <th class="center">SL.<br/>NO.</th>
