@@ -20,7 +20,6 @@ import {
   InvoiceCountBarChart,
   RevenueTrendChart,
 } from '../../components/charts/NativeCharts';
-import { BrandLogo } from '../../components/common/BrandLogo';
 import { StateMessage } from '../../components/common/StateMessage';
 import { InvoiceListItem } from '../../components/invoice/InvoiceListItem';
 import { useApp } from '../../hooks/useApp';
@@ -114,15 +113,12 @@ export function DashboardScreen({ navigation }) {
 
           <View style={styles.topBar}>
             <View style={styles.brandGroup}>
-              <BrandLogo size="sm" framed style={styles.topLogo} />
-              <View style={styles.greetingCol}>
-                <Text style={styles.brandTitle} numberOfLines={1}>
-                  {businessName}
-                </Text>
-                <Text style={styles.greetingText} numberOfLines={1}>
-                  Welcome, {user?.name || 'Accounts'} • {user?.branch || 'Guwahati'}
-                </Text>
-              </View>
+              <Text style={styles.brandTitle} numberOfLines={1}>
+                {businessName}
+              </Text>
+              <Text style={styles.greetingText} numberOfLines={1}>
+                Welcome, {user?.name || 'Accounts'} • {user?.branch || 'Guwahati'}
+              </Text>
             </View>
 
             <Pressable
@@ -426,22 +422,13 @@ const styles = StyleSheet.create({
   },
   brandGroup: {
     flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
     marginRight: spacing.sm,
   },
-  topLogo: {
-    flexShrink: 0,
-  },
-  greetingCol: {
-    flex: 1,
-  },
   brandTitle: {
-    fontSize: 17,
+    fontSize: 20,
     fontWeight: '800',
     color: colors.surface,
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
   greetingText: {
     marginTop: 3,

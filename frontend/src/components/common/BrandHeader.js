@@ -1,10 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, spacing } from '../../theme/tokens';
-import { BrandLogo } from './BrandLogo';
 
 /**
- * Brand header displaying the official Shree Maruti logo.
+ * Clean brand header for Shree Maruti tab screens.
  */
 export function BrandHeader({
   title = 'Shree Maruti',
@@ -17,19 +16,15 @@ export function BrandHeader({
     <View style={[styles.wrapper, compact && styles.wrapperCompact]}>
       <View style={styles.accentStrip} />
       <View style={styles.content}>
-        <View style={styles.leftRow}>
-          <BrandLogo size="xs" style={styles.logo} />
-          <View style={styles.divider} />
-          <View style={styles.titleBlock}>
-            <Text style={styles.issuerText} numberOfLines={1}>
-              {title}
+        <View style={styles.titleBlock}>
+          <Text style={styles.issuerText} numberOfLines={1}>
+            {title}
+          </Text>
+          {subtitle ? (
+            <Text style={styles.subtitleText} numberOfLines={1}>
+              {subtitle}
             </Text>
-            {subtitle ? (
-              <Text style={styles.subtitleText} numberOfLines={1}>
-                {subtitle}
-              </Text>
-            ) : null}
-          </View>
+          ) : null}
         </View>
 
         {rightElement ? (
@@ -68,28 +63,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  leftRow: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: spacing.sm,
-  },
-  logo: {
-    marginRight: spacing.sm,
-  },
-  divider: {
-    width: 1,
-    height: 28,
-    backgroundColor: colors.border,
-    marginRight: spacing.sm,
+    paddingVertical: spacing.md,
   },
   titleBlock: {
     flex: 1,
+    marginRight: spacing.sm,
   },
   issuerText: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: colors.primary,
     letterSpacing: 0.2,
