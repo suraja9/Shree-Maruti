@@ -1,5 +1,5 @@
 import { SHREE_MARUTI_LOGO_DATA_URI } from '../constants/logoPdfDataUri';
-import { formatINR } from './money';
+import { formatIndianNumber } from './money';
 
 function escapeHtml(value) {
   return String(value ?? '')
@@ -10,14 +10,28 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+function formatAmountCell(value) {
+  return formatIndianNumber(Number(value) || 0, 2);
+}
+
 /**
- * Shared HTML layout used for local Expo Print PDF preview/export
- * and designed to match the future Hostinger Puppeteer backend template.
+ * Generates the Tax Invoice HTML matching the reference Tax Invoice PDF layout:
+ * - Navy TAX INVOICE banner + centered issuer header
+ * - Split BILL TO | INVOICE DETAILS box
+ * - Unified shipment table (SL. NO. | DATE | DOCKET NO. | WEIGHT | DEST | MODE | REMARKS | AMOUNT (₹))
+ *   with integrated Taxable Value, ADD CGST/SGST (or IGST), and shaded Total row
+ * - Split BANK ACCOUNT DETAILS | Authorised Signatory box + Page footer
  */
 export function buildInvoicePdfHtml(invoice, settings) {
   const company = settings?.company || {};
   const bank = settings?.bank || {};
-  const invoiceCfg = settings?.invoice || {};
+
+  const businessTitle = company.businessName || 'SHREE MARUTI';
+  const partnerTitle = company.channelPartner || '';
+  const headingLine =
+    partnerTitle && partnerTitle.toUpperCase() !== businessTitle.toUpperCase()
+      ? `${businessTitle} : ${partnerTitle}`
+      : businessTitle;
 
   const shipments = Array.isArray(invoice.shipments) ? invoice.shipments : [];
   const shipmentRowsHtml =
@@ -27,41 +41,38 @@ export function buildInvoicePdfHtml(invoice, settings) {
             (s, idx) => `
           <tr>
             <td class="center">${escapeHtml(s.serialNumber ?? idx + 1)}</td>
-            <td>${escapeHtml(s.date)}</td>
-            <td>${escapeHtml(s.docketNumber)}</td>
-            <td class="right">${escapeHtml(s.weight)} kg</td>
+            <td class="center nowrap">${escapeHtml(s.date)}</td>
+            <td class="nowrap">${escapeHtml(s.docketNumber)}</td>
+            <td class="center">${escapeHtml(s.weight)}</td>
             <td>${escapeHtml(s.destination)}</td>
             <td class="center">${escapeHtml(s.mode)}</td>
-            <td class="center">${escapeHtml(s.remarks)}</td>
-            <td class="right">${escapeHtml(formatINR(s.amount))}</td>
+            <td class="center nowrap">${escapeHtml(s.remarks)}</td>
+            <td class="right nowrap">${escapeHtml(formatAmountCell(s.amount))}</td>
           </tr>`
           )
           .join('')
       : `
           <tr>
             <td colspan="8" class="center muted">
-              ${escapeHtml(
-                invoice.referenceNote ||
-                  `${invoice.shipmentCount || 0} shipment entries referenced.`
-              )}
+              No shipment entries added.
             </td>
           </tr>`;
 
   const taxRowsHtml =
     invoice.taxMode === 'IGST'
       ? `
-        <tr>
-          <td>IGST (${escapeHtml(invoice.igstRate)}%)</td>
-          <td class="right">${escapeHtml(formatINR(invoice.igstAmount))}</td>
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">ADD IGST @ ${escapeHtml(invoice.igstRate)}%</td>
+          <td class="right strong nowrap">${escapeHtml(formatAmountCell(invoice.igstAmount))}</td>
         </tr>`
       : `
-        <tr>
-          <td>CGST (${escapeHtml(invoice.cgstRate)}%)</td>
-          <td class="right">${escapeHtml(formatINR(invoice.cgstAmount))}</td>
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">ADD CGST @ ${escapeHtml(invoice.cgstRate)}%</td>
+          <td class="right strong nowrap">${escapeHtml(formatAmountCell(invoice.cgstAmount))}</td>
         </tr>
-        <tr>
-          <td>SGST (${escapeHtml(invoice.sgstRate)}%)</td>
-          <td class="right">${escapeHtml(formatINR(invoice.sgstAmount))}</td>
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">ADD SGST @ ${escapeHtml(invoice.sgstRate)}%</td>
+          <td class="right strong nowrap">${escapeHtml(formatAmountCell(invoice.sgstAmount))}</td>
         </tr>`;
 
   return `
@@ -70,103 +81,315 @@ export function buildInvoicePdfHtml(invoice, settings) {
 <head>
   <meta charset="utf-8" />
   <style>
-    body { font-family: Arial, Helvetica, sans-serif; color: #1E293B; margin: 24px; font-size: 12px; }
-    .header { border: 2px solid #173B78; border-radius: 6px; padding: 14px; margin-bottom: 14px; }
-    .brand-bar { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #D7192D; padding-bottom: 10px; margin-bottom: 10px; }
-    .issuer { font-size: 20px; font-weight: bold; color: #173B78; }
-    .partner { font-size: 11px; font-weight: bold; color: #D7192D; margin-top: 2px; }
-    .doc-title { font-size: 16px; font-weight: bold; color: #173B78; text-align: right; }
-    .grid { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-    .box { flex: 1; border: 1px solid #CBD5E1; border-radius: 4px; padding: 10px; }
-    .box-title { font-size: 11px; font-weight: bold; color: #173B78; text-transform: uppercase; margin-bottom: 6px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 14px; }
-    th { background: #173B78; color: #FFFFFF; padding: 7px 6px; font-size: 11px; text-align: left; }
-    td { border: 1px solid #CBD5E1; padding: 6px; font-size: 11px; }
-    .right { text-align: right; }
+    @page { size: A4; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #1E293B;
+      margin: 0;
+      padding: 0;
+      font-size: 11px;
+      line-height: 1.4;
+      background: #FFFFFF;
+    }
+    .page-wrap {
+      width: 100%;
+    }
+    .header-box {
+      border: 1px solid #CBD5E1;
+      margin-bottom: 12px;
+    }
+    .banner {
+      background: #173B78;
+      color: #FFFFFF;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 9px 12px;
+    }
+    .company-block {
+      text-align: center;
+      padding: 10px 14px 12px;
+      background: #FFFFFF;
+    }
+    .company-logo {
+      height: 36px;
+      width: auto;
+      display: block;
+      margin: 0 auto 6px;
+    }
+    .company-heading {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0F172A;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .company-address {
+      font-size: 10px;
+      color: #334155;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .company-tax {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #1E293B;
+    }
+    .info-grid {
+      display: table;
+      width: 100%;
+      border: 1px solid #CBD5E1;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      background: #F8FAFC;
+    }
+    .info-col {
+      display: table-cell;
+      width: 50%;
+      padding: 10px 12px;
+      vertical-align: top;
+    }
+    .info-col-left {
+      border-right: 1px solid #CBD5E1;
+    }
+    .col-heading {
+      font-size: 10px;
+      font-weight: 700;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      margin-bottom: 5px;
+    }
+    .cust-name {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 2px;
+    }
+    .cust-line {
+      font-size: 10.5px;
+      color: #334155;
+      margin-bottom: 2px;
+    }
+    .kv-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .kv-table td {
+      border: none;
+      padding: 2px 0;
+      font-size: 10.5px;
+    }
+    .kv-label {
+      color: #475569;
+    }
+    .kv-val {
+      text-align: right;
+      font-weight: 700;
+      color: #0F172A;
+    }
+    .main-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+    }
+    .main-table th {
+      background: #173B78;
+      color: #FFFFFF;
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 7px 6px;
+      border: 1px solid #173B78;
+    }
+    .main-table td {
+      border: 1px solid #CBD5E1;
+      padding: 5.5px 6px;
+      font-size: 10px;
+      color: #1E293B;
+    }
+    .summary-row td {
+      background: #FFFFFF;
+      padding: 6px 8px;
+      font-size: 10.5px;
+    }
+    .grand-total-row td {
+      background: #F1F5F9;
+      padding: 7px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #0F172A;
+    }
     .center { text-align: center; }
-    .muted { color: #64748B; font-style: italic; padding: 14px; }
-    .totals { width: 280px; margin-left: auto; }
-    .totals td { border: 1px solid #CBD5E1; padding: 6px 8px; }
-    .grand-total td { background: #173B78; color: #FFFFFF; font-weight: bold; font-size: 13px; }
-    .footer { display: flex; justify-content: space-between; margin-top: 18px; border-top: 1px solid #CBD5E1; padding-top: 12px; }
-    .signatory { text-align: right; min-width: 180px; }
-    .sign-line { margin-top: 38px; border-top: 1px solid #1E293B; padding-top: 4px; font-weight: bold; }
+    .right { text-align: right; }
+    .left { text-align: left; }
+    .strong { font-weight: 700; }
+    .nowrap { white-space: nowrap; }
+    .muted { color: #64748B; font-style: italic; padding: 12px; }
+    .bottom-grid {
+      display: table;
+      width: 100%;
+      border: 1px solid #CBD5E1;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+    }
+    .bank-col {
+      display: table-cell;
+      width: 56%;
+      padding: 10px 12px;
+      border-right: 1px solid #CBD5E1;
+      vertical-align: top;
+      background: #F8FAFC;
+    }
+    .sign-col {
+      display: table-cell;
+      width: 44%;
+      padding: 12px;
+      vertical-align: middle;
+      text-align: center;
+      background: #FFFFFF;
+    }
+    .bank-title {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #173B78;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .bank-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .bank-table td {
+      border: none;
+      padding: 1.5px 0;
+      font-size: 10px;
+    }
+    .bank-lbl {
+      width: 110px;
+      font-weight: 700;
+      color: #334155;
+    }
+    .bank-note {
+      margin-top: 7px;
+      font-size: 9.5px;
+      color: #475569;
+    }
+    .for-company {
+      font-size: 11px;
+      font-weight: 700;
+      color: #0F172A;
+      margin-bottom: 48px;
+    }
+    .auth-sign {
+      font-size: 11px;
+      font-weight: 700;
+      color: #1E293B;
+    }
+    .footer-meta {
+      display: table;
+      width: 100%;
+      border-top: 1px solid #E2E8F0;
+      padding-top: 6px;
+      font-size: 9.5px;
+      color: #64748B;
+    }
+    .footer-left { display: table-cell; text-align: left; }
+    .footer-right { display: table-cell; text-align: right; }
   </style>
 </head>
 <body>
-  <div class="header">
-    <div class="brand-bar">
-      <div>
-        <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Shree Maruti" style="height:52px; width:auto; display:block; margin-bottom:6px;" />
-        <div class="issuer">${escapeHtml(company.businessName)}</div>
-        <div class="partner">${escapeHtml(company.channelPartner)}</div>
+  <div class="page-wrap">
+    <div class="header-box">
+      <div class="banner">TAX INVOICE</div>
+      <div class="company-block">
+        <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Shree Maruti" class="company-logo" />
+        <div class="company-heading">${escapeHtml(headingLine)}</div>
+        <div class="company-address">${escapeHtml(company.address)}</div>
+        <div class="company-tax">
+          GSTIN No: ${escapeHtml(company.gstin)} &nbsp;|&nbsp; Company's PAN: ${escapeHtml(company.pan)}
+        </div>
       </div>
-      <div>
-        <div class="doc-title">TAX INVOICE</div>
-        <div><strong>No:</strong> ${escapeHtml(invoice.invoiceNumber)}</div>
-        <div><strong>Date:</strong> ${escapeHtml(invoice.invoiceDate)}</div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-col info-col-left">
+        <div class="col-heading">BILL TO</div>
+        <div class="cust-name">${escapeHtml(invoice.customerName)}</div>
+        <div class="cust-line">${escapeHtml(invoice.customerAddress)}</div>
+        <div class="cust-line"><strong>GSTIN:</strong> ${escapeHtml(invoice.customerGstin || 'N/A')}</div>
+        <div class="cust-line"><strong>Place of Supply:</strong> ${escapeHtml(invoice.placeOfSupply)}</div>
+      </div>
+      <div class="info-col">
+        <div class="col-heading">INVOICE DETAILS</div>
+        <table class="kv-table">
+          <tr>
+            <td class="kv-label">Invoice No:</td>
+            <td class="kv-val">${escapeHtml(invoice.invoiceNumber)}</td>
+          </tr>
+          <tr>
+            <td class="kv-label">Dated:</td>
+            <td class="kv-val">${escapeHtml(invoice.invoiceDate)}</td>
+          </tr>
+          <tr>
+            <td class="kv-label">HSN/SAC Code:</td>
+            <td class="kv-val">${escapeHtml(invoice.hsnSac)}</td>
+          </tr>
+        </table>
       </div>
     </div>
-    <div>${escapeHtml(company.address)}</div>
-    <div><strong>GSTIN:</strong> ${escapeHtml(company.gstin)} &nbsp;|&nbsp; <strong>PAN:</strong> ${escapeHtml(company.pan)}</div>
-  </div>
 
-  <div class="grid">
-    <div class="box">
-      <div class="box-title">Bill To</div>
-      <div><strong>${escapeHtml(invoice.customerName)}</strong></div>
-      <div>${escapeHtml(invoice.customerAddress)}</div>
-      <div><strong>GSTIN:</strong> ${escapeHtml(invoice.customerGstin || 'N/A')}</div>
+    <table class="main-table">
+      <thead>
+        <tr>
+          <th class="center">SL.<br/>NO.</th>
+          <th class="center">DATE</th>
+          <th class="left">DOCKET NO.</th>
+          <th class="center">WEIGHT</th>
+          <th class="left">DEST</th>
+          <th class="center">MODE</th>
+          <th class="center">REMARKS</th>
+          <th class="right">AMOUNT (&#8377;)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${shipmentRowsHtml}
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">Taxable Value</td>
+          <td class="right strong nowrap">${escapeHtml(formatAmountCell(invoice.taxableValue))}</td>
+        </tr>
+        ${taxRowsHtml}
+        <tr class="grand-total-row">
+          <td colspan="7" class="right strong">Total</td>
+          <td class="right strong nowrap">${escapeHtml(formatAmountCell(invoice.grandTotal))}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="bottom-grid">
+      <div class="bank-col">
+        <div class="bank-title">BANK ACCOUNT DETAILS</div>
+        <table class="bank-table">
+          <tr><td class="bank-lbl">Account Name:</td><td>${escapeHtml(bank.accountName)}</td></tr>
+          <tr><td class="bank-lbl">Bank Name:</td><td>${escapeHtml(bank.bankName)}</td></tr>
+          <tr><td class="bank-lbl">Branch:</td><td>${escapeHtml(bank.branch)}</td></tr>
+          <tr><td class="bank-lbl">Account No:</td><td>${escapeHtml(bank.accountNumber)}</td></tr>
+          <tr><td class="bank-lbl">IFSC Code:</td><td>${escapeHtml(bank.ifsc)}</td></tr>
+          <tr><td class="bank-lbl">Company's PAN:</td><td>${escapeHtml(company.pan)}</td></tr>
+        </table>
+        <div class="bank-note">Note: Please make cheques in favor of "${escapeHtml(bank.accountName || businessTitle)}".</div>
+      </div>
+      <div class="sign-col">
+        <div class="for-company">For ${escapeHtml(businessTitle)}</div>
+        <div class="auth-sign">Authorised Signatory</div>
+      </div>
     </div>
-    <div class="box">
-      <div class="box-title">Supply & Tax Info</div>
-      <div><strong>Place of Supply:</strong> ${escapeHtml(invoice.placeOfSupply)}</div>
-      <div><strong>HSN / SAC:</strong> ${escapeHtml(invoice.hsnSac)}</div>
-      <div><strong>Status:</strong> ${escapeHtml(invoice.status)}</div>
-    </div>
-  </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th class="center">S.No</th>
-        <th>Date</th>
-        <th>Docket No.</th>
-        <th class="right">Weight</th>
-        <th>Destination</th>
-        <th class="center">Mode</th>
-        <th class="center">Remarks</th>
-        <th class="right">Amount</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${shipmentRowsHtml}
-    </tbody>
-  </table>
-
-  <table class="totals">
-    <tr>
-      <td>Taxable Value</td>
-      <td class="right">${escapeHtml(formatINR(invoice.taxableValue))}</td>
-    </tr>
-    ${taxRowsHtml}
-    <tr class="grand-total">
-      <td>Final Total</td>
-      <td class="right">${escapeHtml(formatINR(invoice.grandTotal))}</td>
-    </tr>
-  </table>
-
-  <div class="footer">
-    <div>
-      <div class="box-title">Bank Details</div>
-      <div><strong>Account Name:</strong> ${escapeHtml(bank.accountName)}</div>
-      <div><strong>Bank / Branch:</strong> ${escapeHtml(bank.bankName)} (${escapeHtml(bank.branch)})</div>
-      <div><strong>A/C No:</strong> ${escapeHtml(bank.accountNumber)} &nbsp;|&nbsp; <strong>IFSC:</strong> ${escapeHtml(bank.ifsc)}</div>
-      <div style="margin-top:6px; color:#64748B;">${escapeHtml(invoiceCfg.termsNote || '')}</div>
-    </div>
-    <div class="signatory">
-      <div>For ${escapeHtml(company.businessName)}</div>
-      <div class="sign-line">Authorised Signatory</div>
+    <div class="footer-meta">
+      <div class="footer-left">${escapeHtml(businessTitle)} &mdash; Tax Invoice (${escapeHtml(invoice.invoiceNumber)})</div>
+      <div class="footer-right">Page 1 of 1</div>
     </div>
   </div>
 </body>

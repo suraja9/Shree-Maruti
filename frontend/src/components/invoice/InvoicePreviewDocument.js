@@ -1,117 +1,207 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { formatINR } from '../../utils/money';
+import { formatIndianNumber } from '../../utils/money';
 import { BrandLogo } from '../common/BrandLogo';
-import { StatusBadge } from '../common/StatusBadge';
 
+function fmtAmt(val) {
+  return formatIndianNumber(Number(val) || 0, 2);
+}
+
+/**
+ * In-app Tax Invoice preview matching the generated PDF layout:
+ * - Navy TAX INVOICE banner + centered company header
+ * - Two-column BILL TO | INVOICE DETAILS box
+ * - Shipment table with integrated Taxable Value, CGST/SGST (or IGST), and Total row
+ * - Two-column BANK ACCOUNT DETAILS | Authorised Signatory box
+ */
 export function InvoicePreviewDocument({ invoice, settings }) {
   const company = settings?.company || {};
   const bank = settings?.bank || {};
   const shipments = Array.isArray(invoice?.shipments) ? invoice.shipments : [];
 
+  const businessTitle = company.businessName || 'SHREE MARUTI';
+  const partnerTitle = company.channelPartner || '';
+  const headingLine =
+    partnerTitle && partnerTitle.toUpperCase() !== businessTitle.toUpperCase()
+      ? `${businessTitle} : ${partnerTitle}`
+      : businessTitle;
+
   return (
     <View style={[styles.sheet, shadows.card]}>
-      <View style={styles.brandBar}>
-        <BrandLogo size="md" style={styles.invoiceLogo} />
-        <View style={styles.issuerCol}>
-          <Text style={styles.issuerName}>{company.businessName}</Text>
-          {company.channelPartner ? (
-            <Text style={styles.partnerName}>{company.channelPartner}</Text>
-          ) : null}
-          <Text style={styles.companyMeta}>{company.address}</Text>
-          <Text style={styles.companyMeta}>
-            GSTIN: {company.gstin} | PAN: {company.pan}
+      {/* HEADER */}
+      <View style={styles.headerBox}>
+        <View style={styles.banner}>
+          <Text style={styles.bannerText}>TAX INVOICE</Text>
+        </View>
+        <View style={styles.companyBlock}>
+          <BrandLogo size="sm" style={styles.invoiceLogo} />
+          <Text style={styles.companyHeading}>{headingLine}</Text>
+          <Text style={styles.companyAddress}>{company.address}</Text>
+          <Text style={styles.companyTax}>
+            GSTIN No: {company.gstin} | Company's PAN: {company.pan}
           </Text>
         </View>
       </View>
 
-      <View style={styles.metaRow}>
-        <View>
-          <Text style={styles.metaLabel}>INVOICE NO.</Text>
-          <Text style={styles.invoiceNumber}>{invoice.invoiceNumber}</Text>
-          <Text style={styles.metaSub}>Date: {invoice.invoiceDate}</Text>
-        </View>
-        <View style={styles.metaRight}>
-          <StatusBadge status={invoice.status || 'DRAFT'} />
-          <Text style={styles.metaSub}>HSN/SAC: {invoice.hsnSac}</Text>
-        </View>
-      </View>
-
-      <View style={styles.sectionBox}>
-        <Text style={styles.sectionTitle}>Bill To</Text>
-        <Text style={styles.customerName}>{invoice.customerName}</Text>
-        <Text style={styles.bodyText}>{invoice.customerAddress}</Text>
-        <Text style={styles.bodyText}>
-          GSTIN: {invoice.customerGstin || 'N/A'} | Place of Supply:{' '}
-          {invoice.placeOfSupply}
-        </Text>
-      </View>
-
-      <View style={styles.sectionBox}>
-        <Text style={styles.sectionTitle}>
-          Shipment Entries ({shipments.length || invoice.shipmentCount || 0})
-        </Text>
-        {shipments.length > 0 ? (
-          shipments.map((s, idx) => (
-            <View key={s.id || idx} style={styles.shipmentRow}>
-              <View style={styles.shipmentLeft}>
-                <Text style={styles.shipmentTitle}>
-                  #{s.serialNumber ?? idx + 1} • {s.docketNumber}
-                </Text>
-                <Text style={styles.shipmentSub}>
-                  {s.date} • {s.destination} • {s.weight} kg • {s.mode} • {s.remarks}
-                </Text>
-              </View>
-              <Text style={styles.shipmentAmount}>{formatINR(s.amount)}</Text>
-            </View>
-          ))
-        ) : (
-          <Text style={styles.referenceNote}>
-            {invoice.referenceNote ||
-              'No individual shipment entries attached to this summary.'}
+      {/* BILL TO & INVOICE DETAILS */}
+      <View style={styles.infoGrid}>
+        <View style={[styles.infoCol, styles.infoColLeft]}>
+          <Text style={styles.colHeading}>BILL TO</Text>
+          <Text style={styles.custName}>{invoice.customerName}</Text>
+          <Text style={styles.custLine}>{invoice.customerAddress}</Text>
+          <Text style={styles.custLine}>
+            <Text style={styles.bold}>GSTIN: </Text>
+            {invoice.customerGstin || 'N/A'}
           </Text>
-        )}
-      </View>
-
-      <View style={styles.totalsBox}>
-        <View style={styles.totalLine}>
-          <Text style={styles.totalLabel}>Taxable Value</Text>
-          <Text style={styles.totalValue}>{formatINR(invoice.taxableValue)}</Text>
+          <Text style={styles.custLine}>
+            <Text style={styles.bold}>Place of Supply: </Text>
+            {invoice.placeOfSupply}
+          </Text>
         </View>
-        {invoice.taxMode === 'IGST' ? (
-          <View style={styles.totalLine}>
-            <Text style={styles.totalLabel}>IGST ({invoice.igstRate}%)</Text>
-            <Text style={styles.totalValue}>{formatINR(invoice.igstAmount)}</Text>
+
+        <View style={styles.infoCol}>
+          <Text style={styles.colHeading}>INVOICE DETAILS</Text>
+          <View style={styles.kvRow}>
+            <Text style={styles.kvLabel}>Invoice No:</Text>
+            <Text style={styles.kvVal}>{invoice.invoiceNumber}</Text>
           </View>
-        ) : (
-          <>
-            <View style={styles.totalLine}>
-              <Text style={styles.totalLabel}>CGST ({invoice.cgstRate}%)</Text>
-              <Text style={styles.totalValue}>{formatINR(invoice.cgstAmount)}</Text>
-            </View>
-            <View style={styles.totalLine}>
-              <Text style={styles.totalLabel}>SGST ({invoice.sgstRate}%)</Text>
-              <Text style={styles.totalValue}>{formatINR(invoice.sgstAmount)}</Text>
-            </View>
-          </>
-        )}
-        <View style={styles.grandTotalRow}>
-          <Text style={styles.grandTotalLabel}>Final Total</Text>
-          <Text style={styles.grandTotalValue}>{formatINR(invoice.grandTotal)}</Text>
+          <View style={styles.kvRow}>
+            <Text style={styles.kvLabel}>Dated:</Text>
+            <Text style={styles.kvVal}>{invoice.invoiceDate}</Text>
+          </View>
+          <View style={styles.kvRow}>
+            <Text style={styles.kvLabel}>HSN/SAC:</Text>
+            <Text style={styles.kvVal}>{invoice.hsnSac}</Text>
+          </View>
         </View>
       </View>
 
-      <View style={styles.bankBox}>
-        <Text style={styles.sectionTitle}>Bank & Signatory</Text>
-        <Text style={styles.bodyText}>
-          {bank.bankName} ({bank.branch}) • A/C: {bank.accountName}
+      {/* SHIPMENT TABLE (Horizontally scrollable on narrow screens so columns never wrap awkwardly) */}
+      <View style={styles.tableWrap}>
+        <ScrollView horizontal showsHorizontalScrollIndicator>
+          <View style={styles.tableInner}>
+            <View style={styles.tableHead}>
+              <Text style={[styles.th, styles.cSno]}>SL.</Text>
+              <Text style={[styles.th, styles.cDate]}>DATE</Text>
+              <Text style={[styles.th, styles.cDocket]}>DOCKET NO.</Text>
+              <Text style={[styles.th, styles.cWeight]}>WT</Text>
+              <Text style={[styles.th, styles.cDest]}>DEST</Text>
+              <Text style={[styles.th, styles.cMode]}>MODE</Text>
+              <Text style={[styles.th, styles.cRemarks]}>REMARKS</Text>
+              <Text style={[styles.th, styles.cAmt, styles.right]}>AMOUNT (₹)</Text>
+            </View>
+
+            {shipments.length > 0 ? (
+              shipments.map((s, idx) => (
+                <View key={s.id || idx} style={styles.tr}>
+                  <Text style={[styles.td, styles.cSno, styles.center]}>
+                    {s.serialNumber ?? idx + 1}
+                  </Text>
+                  <Text style={[styles.td, styles.cDate]}>{s.date}</Text>
+                  <Text style={[styles.td, styles.cDocket]}>{s.docketNumber}</Text>
+                  <Text style={[styles.td, styles.cWeight, styles.center]}>
+                    {s.weight}
+                  </Text>
+                  <Text style={[styles.td, styles.cDest]}>{s.destination}</Text>
+                  <Text style={[styles.td, styles.cMode, styles.center]}>
+                    {s.mode}
+                  </Text>
+                  <Text style={[styles.td, styles.cRemarks, styles.center]}>
+                    {s.remarks}
+                  </Text>
+                  <Text style={[styles.td, styles.cAmt, styles.right]}>
+                    {fmtAmt(s.amount)}
+                  </Text>
+                </View>
+              ))
+            ) : (
+              <View style={styles.emptyRow}>
+                <Text style={styles.emptyText}>No shipment entries added.</Text>
+              </View>
+            )}
+
+            {/* Integrated GST & Total Rows */}
+            <View style={styles.summaryTr}>
+              <Text style={styles.summaryLabel}>Taxable Value</Text>
+              <Text style={styles.summaryVal}>{fmtAmt(invoice.taxableValue)}</Text>
+            </View>
+
+            {invoice.taxMode === 'IGST' ? (
+              <View style={styles.summaryTr}>
+                <Text style={styles.summaryLabel}>
+                  ADD IGST @ {invoice.igstRate}%
+                </Text>
+                <Text style={styles.summaryVal}>{fmtAmt(invoice.igstAmount)}</Text>
+              </View>
+            ) : (
+              <>
+                <View style={styles.summaryTr}>
+                  <Text style={styles.summaryLabel}>
+                    ADD CGST @ {invoice.cgstRate}%
+                  </Text>
+                  <Text style={styles.summaryVal}>{fmtAmt(invoice.cgstAmount)}</Text>
+                </View>
+                <View style={styles.summaryTr}>
+                  <Text style={styles.summaryLabel}>
+                    ADD SGST @ {invoice.sgstRate}%
+                  </Text>
+                  <Text style={styles.summaryVal}>{fmtAmt(invoice.sgstAmount)}</Text>
+                </View>
+              </>
+            )}
+
+            <View style={styles.totalTr}>
+              <Text style={styles.totalLabel}>Total</Text>
+              <Text style={styles.totalVal}>{fmtAmt(invoice.grandTotal)}</Text>
+            </View>
+          </View>
+        </ScrollView>
+      </View>
+
+      {/* BANK ACCOUNT DETAILS & SIGNATORY */}
+      <View style={styles.bottomGrid}>
+        <View style={styles.bankCol}>
+          <Text style={styles.bankTitle}>BANK ACCOUNT DETAILS</Text>
+          <Text style={styles.bankLine}>
+            <Text style={styles.bold}>Account Name: </Text>
+            {bank.accountName}
+          </Text>
+          <Text style={styles.bankLine}>
+            <Text style={styles.bold}>Bank Name: </Text>
+            {bank.bankName}
+          </Text>
+          <Text style={styles.bankLine}>
+            <Text style={styles.bold}>Branch: </Text>
+            {bank.branch}
+          </Text>
+          <Text style={styles.bankLine}>
+            <Text style={styles.bold}>Account No: </Text>
+            {bank.accountNumber}
+          </Text>
+          <Text style={styles.bankLine}>
+            <Text style={styles.bold}>IFSC Code: </Text>
+            {bank.ifsc}
+          </Text>
+          <Text style={styles.bankLine}>
+            <Text style={styles.bold}>Company's PAN: </Text>
+            {company.pan}
+          </Text>
+          <Text style={styles.bankNote}>
+            Note: Please make cheques in favor of "{bank.accountName || businessTitle}".
+          </Text>
+        </View>
+
+        <View style={styles.signCol}>
+          <Text style={styles.forCompany}>For {businessTitle}</Text>
+          <Text style={styles.authSign}>Authorised Signatory</Text>
+        </View>
+      </View>
+
+      <View style={styles.footerMeta}>
+        <Text style={styles.footerText}>
+          {businessTitle} — Tax Invoice ({invoice.invoiceNumber})
         </Text>
-        <Text style={styles.bodyText}>
-          A/C No: {bank.accountNumber} • IFSC: {bank.ifsc}
-        </Text>
-        <Text style={styles.signatory}>
-          For {company.businessName} (Authorised Signatory)
-        </Text>
+        <Text style={styles.footerText}>Page 1 of 1</Text>
       </View>
     </View>
   );
@@ -123,167 +213,260 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  brandBar: {
-    borderBottomWidth: 2,
-    borderBottomColor: colors.brandRed,
-    paddingBottom: spacing.md,
-    marginBottom: spacing.md,
-  },
-  invoiceLogo: {
-    marginBottom: spacing.sm,
-  },
-  issuerCol: {
-    gap: 2,
-  },
-  issuerName: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  partnerName: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.brandRed,
-  },
-  companyMeta: {
-    fontSize: 12,
-    color: colors.secondaryText,
-    lineHeight: 17,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.md,
-  },
-  metaLabel: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.secondaryText,
-  },
-  invoiceNumber: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.primary,
-  },
-  metaSub: {
-    marginTop: 3,
-    fontSize: 12,
-    color: colors.secondaryText,
-  },
-  metaRight: {
-    alignItems: 'flex-end',
-  },
-  sectionBox: {
-    backgroundColor: colors.surfaceMuted,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
     padding: spacing.md,
     marginBottom: spacing.md,
   },
-  sectionTitle: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.primary,
-    textTransform: 'uppercase',
-    marginBottom: 6,
+  headerBox: {
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    marginBottom: spacing.sm,
   },
-  customerName: {
-    fontSize: 14,
+  banner: {
+    backgroundColor: colors.primary,
+    paddingVertical: 7,
+    alignItems: 'center',
+  },
+  bannerText: {
+    color: colors.surface,
+    fontSize: 13,
     fontWeight: '700',
-    color: colors.text,
+    letterSpacing: 1,
+  },
+  companyBlock: {
+    alignItems: 'center',
+    padding: spacing.sm,
+    backgroundColor: colors.surface,
+  },
+  invoiceLogo: {
+    marginBottom: 4,
+  },
+  companyHeading: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#0F172A',
+    textAlign: 'center',
+    textTransform: 'uppercase',
+    marginBottom: 3,
+  },
+  companyAddress: {
+    fontSize: 10,
+    color: colors.secondaryText,
+    textAlign: 'center',
+    textTransform: 'uppercase',
     marginBottom: 2,
   },
-  bodyText: {
-    fontSize: 12,
-    color: colors.secondaryText,
-    lineHeight: 17,
+  companyTax: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.text,
+    textAlign: 'center',
   },
-  shipmentRow: {
+  infoGrid: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: '#F8FAFC',
+    marginBottom: spacing.sm,
+  },
+  infoCol: {
+    flex: 1,
+    padding: spacing.sm,
+  },
+  infoColLeft: {
+    borderRightWidth: 1,
+    borderRightColor: colors.borderStrong,
+  },
+  colHeading: {
+    fontSize: 9.5,
+    fontWeight: '700',
+    color: colors.secondaryText,
+    letterSpacing: 0.4,
+    marginBottom: 4,
+  },
+  custName: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F172A',
+    marginBottom: 2,
+  },
+  custLine: {
+    fontSize: 10,
+    color: colors.text,
+    lineHeight: 14,
+  },
+  bold: {
+    fontWeight: '700',
+  },
+  kvRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: 7,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    marginBottom: 3,
+    gap: 4,
   },
-  shipmentLeft: {
-    flex: 1,
-    marginRight: spacing.sm,
+  kvLabel: {
+    fontSize: 10,
+    color: colors.secondaryText,
   },
-  shipmentTitle: {
-    fontSize: 13,
-    fontWeight: '600',
+  kvVal: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: '#0F172A',
+    textAlign: 'right',
+    flexShrink: 1,
+  },
+  tableWrap: {
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    marginBottom: spacing.sm,
+  },
+  tableInner: {
+    minWidth: 540,
+  },
+  tableHead: {
+    flexDirection: 'row',
+    backgroundColor: colors.primary,
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+  },
+  th: {
+    color: colors.surface,
+    fontSize: 9.5,
+    fontWeight: '700',
+    paddingHorizontal: 4,
+  },
+  tr: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+    backgroundColor: colors.surface,
+  },
+  td: {
+    fontSize: 10,
     color: colors.text,
+    paddingHorizontal: 4,
   },
-  shipmentSub: {
+  cSno: { width: 32 },
+  cDate: { width: 74 },
+  cDocket: { width: 110 },
+  cWeight: { width: 44 },
+  cDest: { width: 88 },
+  cMode: { width: 62 },
+  cRemarks: { width: 66 },
+  cAmt: { width: 76 },
+  center: { textAlign: 'center' },
+  right: { textAlign: 'right' },
+  emptyRow: {
+    padding: spacing.md,
+    alignItems: 'center',
+  },
+  emptyText: {
     fontSize: 11,
     color: colors.secondaryText,
-    marginTop: 2,
+    fontStyle: 'italic',
   },
-  shipmentAmount: {
-    fontSize: 13,
+  summaryTr: {
+    flexDirection: 'row',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingVertical: 6,
+    paddingHorizontal: 8,
+    backgroundColor: colors.surface,
+  },
+  summaryLabel: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 10.5,
     fontWeight: '700',
     color: colors.text,
   },
-  referenceNote: {
-    fontSize: 12,
-    fontStyle: 'italic',
-    color: colors.secondaryText,
-    lineHeight: 18,
+  summaryVal: {
+    width: 76,
+    textAlign: 'right',
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: colors.text,
   },
-  totalsBox: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.sm,
-    overflow: 'hidden',
-    marginBottom: spacing.md,
-  },
-  totalLine: {
+  totalTr: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderStrong,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    backgroundColor: '#F1F5F9',
   },
   totalLabel: {
-    fontSize: 13,
+    flex: 1,
+    textAlign: 'right',
+    paddingRight: 12,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  totalVal: {
+    width: 76,
+    textAlign: 'right',
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  bottomGrid: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    marginBottom: spacing.sm,
+  },
+  bankCol: {
+    flex: 1.3,
+    padding: spacing.sm,
+    borderRightWidth: 1,
+    borderRightColor: colors.borderStrong,
+    backgroundColor: '#F8FAFC',
+  },
+  signCol: {
+    flex: 1,
+    padding: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+  },
+  bankTitle: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.primary,
+    marginBottom: 4,
+  },
+  bankLine: {
+    fontSize: 10,
+    color: colors.text,
+    lineHeight: 15,
+  },
+  bankNote: {
+    marginTop: 5,
+    fontSize: 9,
     color: colors.secondaryText,
   },
-  totalValue: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
+  forCompany: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#0F172A',
   },
-  grandTotalRow: {
+  authSign: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: colors.text,
+    marginTop: 28,
+  },
+  footerMeta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: 10,
-    backgroundColor: colors.primary,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingTop: 6,
   },
-  grandTotalLabel: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.surface,
-  },
-  grandTotalValue: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.surface,
-  },
-  bankBox: {
-    paddingTop: spacing.xs,
-  },
-  signatory: {
-    marginTop: spacing.sm,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.primary,
+  footerText: {
+    fontSize: 9.5,
+    color: colors.secondaryText,
   },
 });
