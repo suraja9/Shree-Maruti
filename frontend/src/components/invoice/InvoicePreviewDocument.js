@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { getInvoiceTitle } from '../../utils/invoiceHtml';
 import { formatIndianNumber } from '../../utils/money';
 import { BrandLogo } from '../common/BrandLogo';
 
@@ -31,7 +32,7 @@ export function InvoicePreviewDocument({ invoice, settings }) {
       {/* HEADER */}
       <View style={styles.headerBox}>
         <View style={styles.banner}>
-          <Text style={styles.bannerText}>TAX INVOICE</Text>
+          <Text style={styles.bannerText}>{getInvoiceTitle(invoice?.status)}</Text>
         </View>
         <View style={styles.companyBlock}>
           <BrandLogo size="sm" style={styles.invoiceLogo} />

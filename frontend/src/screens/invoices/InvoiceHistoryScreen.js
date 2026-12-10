@@ -19,8 +19,8 @@ import { InvoiceListItem } from '../../components/invoice/InvoiceListItem';
 import { INVOICE_STATUSES } from '../../constants/branding';
 import { useApp } from '../../hooks/useApp';
 import {
-  generateOrDownloadInvoicePdf,
   listInvoices,
+  previewInvoicePdf,
   shareInvoicePdf,
 } from '../../services/invoice/invoiceService';
 import { colors, radii, spacing } from '../../theme/tokens';
@@ -93,15 +93,12 @@ export function InvoiceHistoryScreen({ navigation }) {
     });
   }, [allInvoices, search, statusFilter, monthFilter, dateFilter]);
 
-  const handleDownload = async (invoice) => {
+  const handleViewPdf = async (invoice) => {
     setBusyId(invoice.id);
     try {
-      const res = await generateOrDownloadInvoicePdf(invoice, settings);
-      if (!res.printedOnWeb) {
-        Alert.alert('PDF Saved', `Saved ${res.fileName} to app documents.`);
-      }
+      await previewInvoicePdf(invoice, settings);
     } catch (err) {
-      Alert.alert('Download Failed', err.message || 'Unable to generate PDF.');
+      Alert.alert('PDF Failed', err.message || 'Unable to open PDF.');
     } finally {
       setBusyId(null);
     }
@@ -265,11 +262,11 @@ export function InvoiceHistoryScreen({ navigation }) {
                 <>
                   <Pressable
                     style={styles.quickBtn}
-                    onPress={() => handleDownload(item)}
+                    onPress={() => handleViewPdf(item)}
                     disabled={busyId === item.id}
                   >
                     <MaterialCommunityIcons
-                      name="download-outline"
+                      name="file-eye-outline"
                       size={15}
                       color={colors.primary}
                     />

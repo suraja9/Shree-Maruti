@@ -10,6 +10,13 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+// Only finalized and sent invoices are tax invoices; a draft or cancelled one must not pass for one.
+export function getInvoiceTitle(status) {
+  if (status === 'DRAFT') return 'DRAFT - NOT A TAX INVOICE';
+  if (status === 'CANCELLED') return 'CANCELLED - NOT VALID';
+  return 'TAX INVOICE';
+}
+
 function formatAmountCell(value) {
   return formatIndianNumber(Number(value) || 0, 2);
 }
@@ -310,7 +317,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
 <body>
   <div class="page-wrap">
     <div class="header-box">
-      <div class="banner">TAX INVOICE</div>
+      <div class="banner">${getInvoiceTitle(invoice.status)}</div>
       <div class="company-block">
         <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Shree Maruti" class="company-logo" />
         <div class="company-heading">${escapeHtml(headingLine)}</div>

@@ -6,7 +6,6 @@ import { StateMessage } from '../../components/common/StateMessage';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
 import { useApp } from '../../hooks/useApp';
 import {
-  generateOrDownloadInvoicePdf,
   getInvoiceById,
   previewInvoicePdf,
   shareInvoicePdf,
@@ -51,20 +50,6 @@ export function InvoiceDetailsScreen({ route, navigation }) {
     }
   };
 
-  const handleDownloadPdf = async () => {
-    setActionBusy(true);
-    try {
-      const res = await generateOrDownloadInvoicePdf(invoice, settings);
-      if (!res.printedOnWeb) {
-        Alert.alert('PDF Downloaded', `Saved ${res.fileName} inside app documents.`);
-      }
-    } catch (err) {
-      Alert.alert('Download Error', err.message || 'Could not download PDF.');
-    } finally {
-      setActionBusy(false);
-    }
-  };
-
   const handleSharePdf = async () => {
     setActionBusy(true);
     try {
@@ -90,6 +75,21 @@ export function InvoiceDetailsScreen({ route, navigation }) {
     } finally {
       setActionBusy(false);
     }
+  };
+
+  const confirmCancel = () => {
+    Alert.alert(
+      'Cancel this invoice?',
+      `Invoice ${invoice.invoiceNumber} will be marked CANCELLED and left out of revenue and GST reports. This cannot be undone.`,
+      [
+        { text: 'Keep Invoice', style: 'cancel' },
+        {
+          text: 'Cancel Invoice',
+          style: 'destructive',
+          onPress: () => handleStatusChange('CANCELLED'),
+        },
+      ]
+    );
   };
 
   if (loading && !invoice) {
@@ -138,24 +138,14 @@ export function InvoiceDetailsScreen({ route, navigation }) {
           onPress={handleViewPdf}
           loading={actionBusy}
         />
-        <View style={styles.twoCol}>
-          <AppButton
-            title="Download PDF"
-            icon="download-outline"
-            variant="outline"
-            onPress={handleDownloadPdf}
-            disabled={actionBusy}
-            style={styles.colBtn}
-          />
-          <AppButton
-            title="Share PDF"
-            icon="share-variant-outline"
-            variant="success"
-            onPress={handleSharePdf}
-            disabled={actionBusy}
-            style={styles.colBtn}
-          />
-        </View>
+        {/* Share also offers "Save to Files/Drive"; a plain download would land in hidden app storage. */}
+        <AppButton
+          title="Share / Save PDF"
+          icon="share-variant-outline"
+          variant="success"
+          onPress={handleSharePdf}
+          disabled={actionBusy}
+        />
 
         <AppButton
           title="Duplicate Invoice"
@@ -193,6 +183,16 @@ export function InvoiceDetailsScreen({ route, navigation }) {
             icon="send-check-outline"
             variant="outline"
             onPress={() => handleStatusChange('SENT')}
+            disabled={actionBusy}
+          />
+        ) : null}
+
+        {invoice.status === 'FINALIZED' || invoice.status === 'SENT' ? (
+          <AppButton
+            title="Cancel Invoice"
+            icon="close-circle-outline"
+            variant="danger"
+            onPress={confirmCancel}
             disabled={actionBusy}
           />
         ) : null}
