@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SHIPMENT_MODES, SHIPMENT_REMARKS } from '../../constants/branding';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 import { AppInput } from '../common/AppInput';
 import { DatePickerField } from '../forms/DatePickerField';
@@ -190,19 +190,19 @@ const styles = StyleSheet.create({
   },
   serialText: {
     color: colors.surface,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
   },
   summaryBlock: {
     flex: 1,
   },
   summaryTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   summarySub: {
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.secondaryText,
     marginTop: 1,
   },

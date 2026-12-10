@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 
 export function AppInput({
   label,
@@ -81,8 +81,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 6,
   },
@@ -120,7 +120,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
     paddingVertical: 8,
   },
@@ -133,8 +133,8 @@ const styles = StyleSheet.create({
   },
   errorText: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.brandRed,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
 });

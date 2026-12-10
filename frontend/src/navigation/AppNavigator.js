@@ -2,11 +2,10 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
-import { BrandLogo } from '../components/common/BrandLogo';
-import { TruckLoader } from '../components/common/TruckLoader';
+import * as SplashScreen from 'expo-splash-screen';
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useApp } from '../hooks/useApp';
 import { LoginScreen } from '../screens/auth/LoginScreen';
 import { CustomerFormScreen } from '../screens/customers/CustomerFormScreen';
@@ -17,7 +16,7 @@ import { InvoiceDetailsScreen } from '../screens/invoices/InvoiceDetailsScreen';
 import { InvoiceHistoryScreen } from '../screens/invoices/InvoiceHistoryScreen';
 import { ReportsScreen } from '../screens/reports/ReportsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
-import { colors, shadows } from '../theme/tokens';
+import { colors, shadows, fonts } from '../theme/tokens';
 
 const Stack = createNativeStackNavigator();
 const Tab = createBottomTabNavigator();
@@ -27,23 +26,24 @@ function EmptyCreatePlaceholder() {
 }
 
 function MainTabs() {
+  const insets = useSafeAreaInsets();
   return (
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.secondaryText,
+        // A custom height replaces React Navigation's own, so add the room for Android's buttons back.
         tabBarStyle: {
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 6,
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom,
           backgroundColor: colors.surface,
           borderTopColor: colors.border,
           borderTopWidth: 1,
         },
         tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
+          fontSize: fonts.caption,
+          fontWeight: fonts.semibold,
         },
       }}
     >
@@ -127,32 +127,13 @@ function MainTabs() {
 
 export function AppNavigator() {
   const { isAuthenticated, bootstrapping } = useApp();
-  const [introDone, setIntroDone] = useState(false);
 
-  if (bootstrapping || !introDone) {
-    return (
-      <View style={styles.bootContainer}>
-        <StatusBar style="light" />
-        <View style={styles.bootDecorTop} pointerEvents="none" />
-        <View style={styles.bootDecorBottom} pointerEvents="none" />
-        <View style={styles.bootCard}>
-          <View style={styles.bootRedBar} />
-          <View style={styles.bootCardInner}>
-            <BrandLogo size="lg" style={styles.bootLogo} />
-            <Text style={styles.bootSubtitle}>
-              Integrated Logistics • GST Billing
-            </Text>
-            <TruckLoader
-              label="Preparing workspace..."
-              duration={1350}
-              loop={false}
-              onComplete={() => setIntroDone(true)}
-            />
-          </View>
-        </View>
-      </View>
-    );
-  }
+  // The native splash (app.json) stays up while saved data loads, then fades out.
+  useEffect(() => {
+    if (!bootstrapping) SplashScreen.hideAsync();
+  }, [bootstrapping]);
+
+  if (bootstrapping) return <View style={styles.bootContainer} />;
 
   return (
     <NavigationContainer>
@@ -160,7 +141,7 @@ export function AppNavigator() {
         screenOptions={{
           headerStyle: { backgroundColor: colors.primary },
           headerTintColor: colors.surface,
-          headerTitleStyle: { fontWeight: '700', fontSize: 17 },
+          headerTitleStyle: { fontWeight: fonts.bold, fontSize: fonts.heading },
         }}
       >
         {!isAuthenticated ? (
@@ -217,58 +198,7 @@ export function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  bootContainer: {
-    flex: 1,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-    overflow: 'hidden',
-  },
-  bootDecorTop: {
-    position: 'absolute',
-    top: -80,
-    right: -70,
-    width: 240,
-    height: 240,
-    borderRadius: 120,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-  },
-  bootDecorBottom: {
-    position: 'absolute',
-    bottom: -90,
-    left: -80,
-    width: 260,
-    height: 260,
-    borderRadius: 130,
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-  },
-  bootCard: {
-    width: '100%',
-    maxWidth: 330,
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    overflow: 'hidden',
-    ...shadows.floating,
-  },
-  bootRedBar: {
-    height: 5,
-    backgroundColor: colors.brandRed,
-  },
-  bootCardInner: {
-    padding: 24,
-    alignItems: 'center',
-  },
-  bootLogo: {
-    marginBottom: 4,
-  },
-  bootSubtitle: {
-    marginTop: 4,
-    marginBottom: 20,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.secondaryText,
-  },
+  bootContainer: { flex: 1, backgroundColor: colors.primary },
   fabButton: {
     width: 48,
     height: 48,

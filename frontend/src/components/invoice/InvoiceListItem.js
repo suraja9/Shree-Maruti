@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 import { StatusBadge } from '../common/StatusBadge';
 
@@ -89,17 +89,17 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   invoiceNumber: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   dateText: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
   },
   customerName: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 8,
   },
@@ -109,7 +109,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   taxableText: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
   },
   amountWrap: {
@@ -118,8 +118,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   amountText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   actionsRow: {

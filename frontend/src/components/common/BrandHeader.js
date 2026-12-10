@@ -1,20 +1,20 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, spacing, fonts } from '../../theme/tokens';
 
 /**
- * Clean brand header for Shree Maruti tab screens.
+ * Navy header for the tab screens, matching the Dashboard. It also fills the status-bar area,
+ * so a screen using it must not add its own top safe-area padding.
  */
 export function BrandHeader({
   title = 'Shree Maruti',
   subtitle = 'Shree Maruti Integrated Logistics Ltd.',
   onPressSettings,
-  rightElement,
-  compact = false,
 }) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={[styles.wrapper, compact && styles.wrapperCompact]}>
-      <View style={styles.accentStrip} />
+    <View style={[styles.wrapper, { paddingTop: insets.top }]}>
       <View style={styles.content}>
         <View style={styles.titleBlock}>
           <Text style={styles.issuerText} numberOfLines={1}>
@@ -27,32 +27,24 @@ export function BrandHeader({
           ) : null}
         </View>
 
-        {rightElement ? (
-          rightElement
-        ) : onPressSettings ? (
+        {onPressSettings ? (
           <Pressable
             style={styles.iconButton}
             onPress={onPressSettings}
             accessibilityLabel="Open Settings"
           >
-            <MaterialCommunityIcons name="cog-outline" size={22} color={colors.primary} />
+            <MaterialCommunityIcons name="cog-outline" size={22} color={colors.surface} />
           </Pressable>
         ) : null}
       </View>
+      <View style={styles.accentStrip} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   wrapper: {
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  wrapperCompact: {
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.primary,
   },
   accentStrip: {
     height: 3,
@@ -70,22 +62,22 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   issuerText: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.primary,
+    fontSize: fonts.heading,
+    fontWeight: fonts.bold,
+    color: colors.surface,
     letterSpacing: 0.2,
   },
   subtitleText: {
     marginTop: 2,
-    fontSize: 11,
-    color: colors.secondaryText,
-    fontWeight: '500',
+    fontSize: fonts.small,
+    color: '#CBD5E1',
+    fontWeight: fonts.regular,
   },
   iconButton: {
-    width: 38,
-    height: 38,
-    borderRadius: radii.pill,
-    backgroundColor: colors.primarySoft,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
   },

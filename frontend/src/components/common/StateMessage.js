@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { AppButton } from './AppButton';
 import { TruckLoader } from './TruckLoader';
 
@@ -17,7 +17,6 @@ export function StateMessage({
         <TruckLoader
           label={title || 'Loading...'}
           duration={1200}
-          loop
           compact
         />
       </View>
@@ -66,14 +65,14 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: spacing.sm,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
     textAlign: 'center',
   },
   message: {
     marginTop: 4,
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
     textAlign: 'center',
     lineHeight: 18,

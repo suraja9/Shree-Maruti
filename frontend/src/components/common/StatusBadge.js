@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii } from '../../theme/tokens';
+import { colors, radii, fonts } from '../../theme/tokens';
 
 const STATUS_MAP = {
   DRAFT: { bg: colors.warningSoft, text: colors.warning, label: 'DRAFT' },
@@ -30,8 +30,8 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   text: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     letterSpacing: 0.4,
   },
 });

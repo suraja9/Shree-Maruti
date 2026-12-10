@@ -1,5 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 
 // The invoice document is wider than a phone, so its totals are off-screen; repeat them above it.
@@ -24,18 +24,18 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: '#C7D6F0',
   },
   total: {
-    fontSize: 26,
-    fontWeight: '800',
+    fontSize: fonts.display,
+    fontWeight: fonts.bold,
     color: '#FFFFFF',
     marginVertical: 2,
   },
   meta: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: '#C7D6F0',
   },
 });

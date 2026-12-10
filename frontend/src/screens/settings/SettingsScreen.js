@@ -19,7 +19,7 @@ import { getApiConnectionState } from '../../services/api/apiClient';
 import { changePassword } from '../../services/auth/authService';
 import { confirmWithPhoneLock } from '../../services/auth/phoneLock';
 import { shareBackup } from '../../services/settings/settingsService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { isValidGstin, isValidIfsc } from '../../utils/validators';
 
 const TAX_MODES = [
@@ -472,8 +472,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
     marginBottom: spacing.md,
   },
@@ -498,12 +498,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   profileName: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   profileMeta: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
     marginTop: 1,
   },
@@ -515,7 +515,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   hint: {
-    fontSize: 13,
+    fontSize: fonts.body,
     lineHeight: 19,
     color: colors.secondaryText,
     marginBottom: spacing.md,
@@ -527,8 +527,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   switchLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
   },
 });

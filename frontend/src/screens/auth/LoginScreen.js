@@ -1,5 +1,4 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -19,7 +18,7 @@ import { AppInput } from '../../components/common/AppInput';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { useApp } from '../../hooks/useApp';
 import { getApiConnectionState } from '../../services/api/apiClient';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -50,20 +49,20 @@ export function LoginScreen() {
       }),
       Animated.timing(heroTextY, {
         toValue: 0,
-        duration: 380,
+        duration: motion.duration,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(cardY, {
         toValue: 0,
-        duration: 440,
+        duration: motion.duration,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(contentOpacity, {
         toValue: 1,
-        duration: 320,
-        easing: Easing.out(Easing.ease),
+        duration: motion.duration,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
     ]).start();
@@ -103,7 +102,6 @@ export function LoginScreen() {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style="light" />
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -341,22 +339,22 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandRed,
   },
   tagText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.surface,
     letterSpacing: 0.8,
   },
   issuerTitle: {
-    fontSize: 25,
-    fontWeight: '800',
+    fontSize: fonts.display,
+    fontWeight: fonts.bold,
     color: colors.surface,
     letterSpacing: 0.8,
     textAlign: 'center',
   },
   partnerLabel: {
     marginTop: 4,
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: fonts.caption,
+    fontWeight: fonts.semibold,
     color: '#CBD5E1',
     textAlign: 'center',
     letterSpacing: 0.4,
@@ -382,9 +380,9 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.warning,
-    fontWeight: '600',
+    fontWeight: fonts.semibold,
   },
   formCard: {
     backgroundColor: colors.surface,
@@ -394,14 +392,14 @@ const styles = StyleSheet.create({
     padding: spacing.xl,
   },
   formHeading: {
-    fontSize: 21,
-    fontWeight: '700',
+    fontSize: fonts.heading,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   formSubheading: {
     marginTop: 3,
     marginBottom: spacing.lg,
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
     lineHeight: 18,
   },
@@ -418,9 +416,9 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   rememberText: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.text,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
   errorBanner: {
     flexDirection: 'row',
@@ -433,9 +431,9 @@ const styles = StyleSheet.create({
   },
   errorBannerText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.brandRed,
-    fontWeight: '600',
+    fontWeight: fonts.semibold,
   },
   loginBtn: {
     marginTop: spacing.xs,
@@ -462,15 +460,15 @@ const styles = StyleSheet.create({
     borderRadius: 4,
   },
   statusText: {
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.secondaryText,
-    fontWeight: '600',
+    fontWeight: fonts.semibold,
     maxWidth: 280,
   },
   footerCopy: {
     marginTop: spacing.md,
     textAlign: 'center',
-    fontSize: 11,
-    color: colors.mutedText,
+    fontSize: fonts.caption,
+    color: colors.secondaryText,
   },
 });

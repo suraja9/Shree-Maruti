@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const TRUCK_WIDTH = 58;
@@ -66,24 +66,15 @@ function DetailedCourierTruck() {
 export function TruckLoader({
   label = 'Loading...',
   duration = 1350,
-  loop = false,
-  onComplete,
   compact = false,
 }) {
   const stageWidth = compact ? 215 : 260;
   const [trackWidth, setTrackWidth] = useState(stageWidth);
-  const [percent, setPercent] = useState(0);
 
   const progress = useRef(new Animated.Value(0)).current;
   const bounce = useRef(new Animated.Value(0)).current;
-  const onCompleteRef = useRef(onComplete);
-  onCompleteRef.current = onComplete;
 
   useEffect(() => {
-    const listenerId = progress.addListener(({ value }) => {
-      setPercent(Math.min(100, Math.max(0, Math.round(value * 100))));
-    });
-
     const bounceLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(bounce, {
@@ -102,46 +93,29 @@ export function TruckLoader({
     );
     bounceLoop.start();
 
-    let anim;
-    if (loop) {
-      anim = Animated.loop(
-        Animated.sequence([
-          Animated.timing(progress, {
-            toValue: 1,
-            duration,
-            easing: Easing.inOut(Easing.cubic),
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-          Animated.delay(240),
-          Animated.timing(progress, {
-            toValue: 0,
-            duration: 0,
-            useNativeDriver: USE_NATIVE_DRIVER,
-          }),
-        ])
-      );
-      anim.start();
-    } else {
-      progress.setValue(0);
-      anim = Animated.timing(progress, {
-        toValue: 1,
-        duration,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: USE_NATIVE_DRIVER,
-      });
-      anim.start(({ finished }) => {
-        if (finished && typeof onCompleteRef.current === 'function') {
-          onCompleteRef.current();
-        }
-      });
-    }
+    const anim = Animated.loop(
+      Animated.sequence([
+        Animated.timing(progress, {
+          toValue: 1,
+          duration,
+          easing: Easing.inOut(Easing.cubic),
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+        Animated.delay(240),
+        Animated.timing(progress, {
+          toValue: 0,
+          duration: 0,
+          useNativeDriver: USE_NATIVE_DRIVER,
+        }),
+      ])
+    );
+    anim.start();
 
     return () => {
-      progress.removeListener(listenerId);
       bounceLoop.stop();
-      if (anim) anim.stop();
+      anim.stop();
     };
-  }, [bounce, duration, loop, progress]);
+  }, [bounce, duration, progress]);
 
   const maxTranslate = Math.max(0, trackWidth - TRUCK_WIDTH);
   const truckX = progress.interpolate({
@@ -181,7 +155,7 @@ export function TruckLoader({
             <MaterialCommunityIcons
               name="map-marker-check"
               size={20}
-              color={percent >= 100 ? colors.success : colors.brandRed}
+              color={colors.brandRed}
             />
           </View>
         </View>
@@ -206,21 +180,15 @@ export function TruckLoader({
           </View>
         </View>
 
-        {/* Label & percentage */}
-        <View style={styles.metaRow}>
-          <View style={styles.labelGroup}>
-            <MaterialCommunityIcons
-              name="package-variant-closed"
-              size={14}
-              color={colors.primary}
-            />
-            <Text style={styles.label} numberOfLines={1}>
-              {label}
-            </Text>
-          </View>
-          <View style={styles.percentPill}>
-            <Text style={styles.percentText}>{percent}%</Text>
-          </View>
+        <View style={styles.labelGroup}>
+          <MaterialCommunityIcons
+            name="package-variant-closed"
+            size={14}
+            color={colors.primary}
+          />
+          <Text style={styles.label} numberOfLines={1}>
+            {label}
+          </Text>
         </View>
       </View>
     </View>
@@ -280,34 +248,16 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.78)',
   },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: spacing.sm,
-  },
   labelGroup: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 5,
-    flex: 1,
-    marginRight: spacing.sm,
+    marginTop: spacing.sm,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
-    flex: 1,
-  },
-  percentPill: {
-    backgroundColor: colors.primarySoft,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: radii.pill,
-  },
-  percentText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: colors.primary,
   },
 });

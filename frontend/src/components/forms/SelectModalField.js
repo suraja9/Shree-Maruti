@@ -10,7 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 
 export function SelectModalField({
   label,
@@ -177,8 +177,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 6,
   },
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   },
   triggerText: {
     flex: 1,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
     marginRight: spacing.sm,
   },
@@ -213,9 +213,9 @@ const styles = StyleSheet.create({
   },
   errorText: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.brandRed,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
   backdrop: {
     flex: 1,
@@ -239,8 +239,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   sheetTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   closeBtn: {
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     paddingHorizontal: spacing.sm,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   optionRow: {
@@ -280,8 +280,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   optionLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
   },
   optionLabelSelected: {
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   },
   optionSub: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
   },
   emptyText: {
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   },
   footerActionText: {
     color: colors.primary,
-    fontWeight: '700',
-    fontSize: 14,
+    fontWeight: fonts.bold,
+    fontSize: fonts.body,
   },
 });

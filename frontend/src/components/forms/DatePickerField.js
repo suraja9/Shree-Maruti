@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { formatDateDDMMYYYY, parseDDMMYYYY } from '../../utils/date';
 
 export function DatePickerField({
@@ -92,8 +92,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 6,
   },
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
     borderColor: colors.brandRed,
   },
   valueText: {
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   placeholder: {
@@ -126,13 +126,13 @@ const styles = StyleSheet.create({
   },
   webInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   errorText: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.brandRed,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
 });

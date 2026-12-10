@@ -1,3 +1,4 @@
+import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -5,11 +6,16 @@ import { AppLockGate } from './src/components/common/AppLockGate';
 import { AppProvider } from './src/context/AppContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
 
+// Keep the splash until saved data is loaded (AppNavigator hides it), then fade out.
+SplashScreen.preventAutoHideAsync();
+SplashScreen.setOptions({ duration: 250, fade: true });
+
 export default function App() {
   const app = (
     <SafeAreaProvider>
       <AppProvider>
-        <StatusBar style="dark" />
+        {/* Every screen has a navy top, so the clock and battery icons are white. */}
+        <StatusBar style="light" />
         <AppLockGate>
           <AppNavigator />
         </AppLockGate>

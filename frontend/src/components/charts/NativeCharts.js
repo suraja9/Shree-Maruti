@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatCompactINR, formatINR } from '../../utils/money';
 
 // More than 12 months makes the points and labels overlap on a phone screen.
@@ -284,8 +284,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   pill: {
@@ -295,12 +295,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   pillText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   empty: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
     paddingVertical: spacing.lg,
     textAlign: 'center',
@@ -323,20 +323,20 @@ const styles = StyleSheet.create({
     marginRight: 7,
   },
   rankText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   custName: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginRight: spacing.sm,
   },
   custVal: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   track: {

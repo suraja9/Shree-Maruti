@@ -13,7 +13,7 @@ import { AppButton } from '../../components/common/AppButton';
 import { AppInput } from '../../components/common/AppInput';
 import { useApp } from '../../hooks/useApp';
 import { createCustomer, updateCustomer } from '../../services/customer/customerService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { isValidEmail, isValidGstin, isValidPhone, stateFromGstin } from '../../utils/validators';
 
 export function CustomerFormScreen({ route, navigation }) {
@@ -236,8 +236,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   switchLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
   },
 });

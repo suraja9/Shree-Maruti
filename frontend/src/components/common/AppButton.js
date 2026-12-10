@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 
 const VARIANT_STYLES = {
   primary: {
@@ -95,11 +95,11 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
   },
   labelSmall: {
-    fontSize: 13,
+    fontSize: fonts.small,
   },
   pressed: {
     opacity: 0.85,

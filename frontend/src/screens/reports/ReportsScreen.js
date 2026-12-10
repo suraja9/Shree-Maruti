@@ -9,7 +9,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { SummaryCard } from '../../components/cards/SummaryCard';
 import {
   CustomerRevenueChart,
@@ -26,7 +25,7 @@ import {
   exportReportPdf,
   getReportsData,
 } from '../../services/reports/reportsService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { getPresetRange, parseDDMMYYYY } from '../../utils/date';
 import { formatINR } from '../../utils/money';
 
@@ -100,7 +99,7 @@ export function ReportsScreen({ navigation }) {
   const yearlyRevenue = report?.yearlyRevenue || [];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={styles.safeArea}>
       <BrandHeader
         title="Reports & Analytics"
         subtitle="Invoiced revenue & GST breakdown"
@@ -292,7 +291,7 @@ export function ReportsScreen({ navigation }) {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -316,7 +315,7 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.primary,
   },
   filterCard: {
@@ -334,8 +333,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   filterTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   presetRow: {
@@ -357,16 +356,16 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   presetText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   presetTextActive: {
     color: colors.surface,
   },
   clearText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
     color: colors.brandRed,
   },
   twoCol: {
@@ -386,8 +385,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   cardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
     marginBottom: spacing.sm,
   },
@@ -399,16 +398,16 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   gstLabel: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
   },
   gstVal: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
   },
   exportRow: {

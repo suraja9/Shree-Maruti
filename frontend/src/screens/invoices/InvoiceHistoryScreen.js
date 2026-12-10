@@ -10,7 +10,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandHeader } from '../../components/common/BrandHeader';
 import { StateMessage } from '../../components/common/StateMessage';
 import { DatePickerField } from '../../components/forms/DatePickerField';
@@ -23,7 +22,7 @@ import {
   previewInvoicePdf,
   shareInvoicePdf,
 } from '../../services/invoice/invoiceService';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { getMonthKey, getMonthLabel, parseDDMMYYYY } from '../../utils/date';
 
 const STATUS_OPTIONS = [
@@ -121,7 +120,7 @@ export function InvoiceHistoryScreen({ navigation }) {
     (dateFilter ? 1 : 0);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={styles.safeArea}>
       <BrandHeader
         title="Invoices"
         subtitle="Search, preview, share PDF & duplicate"
@@ -323,7 +322,7 @@ export function InvoiceHistoryScreen({ navigation }) {
           )}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -356,7 +355,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     paddingHorizontal: spacing.sm,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   filterToggleBtn: {
@@ -376,8 +375,8 @@ const styles = StyleSheet.create({
   },
   filterCountText: {
     color: colors.surface,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
   },
   filterBox: {
     backgroundColor: colors.surface,
@@ -399,8 +398,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   clearFiltersText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
     color: colors.brandRed,
   },
   padded: {
@@ -423,8 +422,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningSoft,
   },
   quickBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.primary,
   },
 });

@@ -14,7 +14,7 @@ import {
   shareInvoicePdf,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { formatDateDDMMYYYY } from '../../utils/date';
 
 export function InvoiceDetailsScreen({ route, navigation }) {
@@ -294,8 +294,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   paidNoticeText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.success,
   },
   lockNotice: {
@@ -309,7 +309,7 @@ const styles = StyleSheet.create({
   },
   lockNoticeText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.primary,
     lineHeight: 17,
   },

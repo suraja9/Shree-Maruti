@@ -25,7 +25,7 @@ import {
   getNextInvoiceNumber,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatDateDDMMYYYY } from '../../utils/date';
 import { calculateInvoiceTotals, formatINR } from '../../utils/money';
 import { isPositiveNumber, isValidGstin, stateFromGstin } from '../../utils/validators';
@@ -659,14 +659,14 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   sectionBadge: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.brandRed,
     letterSpacing: 0.6,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
     marginTop: 2,
   },
@@ -697,8 +697,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   addMoreText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   calcBox: {
@@ -717,12 +717,12 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   calcLabel: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
   },
   calcVal: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
   },
   calcTotalRow: {
@@ -733,13 +733,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   calcTotalLabel: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.surface,
   },
   calcTotalVal: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.surface,
   },
   previewBanner: {
@@ -753,8 +753,8 @@ const styles = StyleSheet.create({
   },
   previewBannerText: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.primary,
   },
   previewActions: {
@@ -771,8 +771,8 @@ const styles = StyleSheet.create({
   },
   billedWarningText: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.warning,
   },
 });

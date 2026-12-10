@@ -1,8 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Modal, Platform, StyleSheet, Text, View } from 'react-native';
+import { Animated, AppState, Modal, Platform, StyleSheet, Text, View } from 'react-native';
 import { confirmWithPhoneLock } from '../../services/auth/phoneLock';
-import { colors, spacing } from '../../theme/tokens';
+import { colors, spacing, fonts, motion } from '../../theme/tokens';
 import { AppButton } from './AppButton';
 import { BrandLogo } from './BrandLogo';
 
@@ -17,13 +17,21 @@ export function AppLockGate({ children }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const leftAt = useRef(null);
+  // Locking covers the app at once (nothing peeks through); unlocking fades the cover away.
+  const cover = useRef(new Animated.Value(1)).current;
 
   const unlock = useCallback(async () => {
     setBusy(true);
     setMessage('');
     try {
       const { ok, noLock } = await confirmWithPhoneLock('Unlock Shree Maruti');
-      if (ok) setLocked(false);
+      if (ok) {
+        Animated.timing(cover, {
+          toValue: 0,
+          duration: motion.duration,
+          useNativeDriver: Platform.OS !== 'web',
+        }).start(() => setLocked(false));
+      }
       else if (noLock) {
         setMessage(
           'This phone has no screen lock. Set a PIN, pattern or fingerprint in the phone settings to protect your invoices, then tap Unlock.'
@@ -34,7 +42,7 @@ export function AppLockGate({ children }) {
     } finally {
       setBusy(false);
     }
-  }, []);
+  }, [cover]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return undefined;
@@ -44,6 +52,7 @@ export function AppLockGate({ children }) {
         leftAt.current = Date.now();
       } else if (state === 'active' && leftAt.current) {
         if (Date.now() - leftAt.current > LOCK_AFTER_MS) {
+          cover.setValue(1);
           setLocked(true);
           unlock();
         }
@@ -51,7 +60,7 @@ export function AppLockGate({ children }) {
       }
     });
     return () => sub.remove();
-  }, [unlock]);
+  }, [cover, unlock]);
 
   return (
     <>
@@ -59,14 +68,14 @@ export function AppLockGate({ children }) {
         {children}
       </View>
       {/* A Modal also covers any open picker; back does nothing while locked. */}
-      <Modal visible={locked} animationType="none" statusBarTranslucent onRequestClose={() => {}}>
-        <View style={styles.lockScreen}>
+      <Modal visible={locked} animationType="none" transparent statusBarTranslucent onRequestClose={() => {}}>
+        <Animated.View style={[styles.lockScreen, { opacity: cover }]}>
           <BrandLogo size="lg" framed />
           <MaterialCommunityIcons name="lock-outline" size={30} color={colors.surface} />
           <Text style={styles.title}>Shree Maruti is locked</Text>
           {message ? <Text style={styles.message}>{message}</Text> : null}
           <AppButton title="Unlock" icon="fingerprint" onPress={unlock} loading={busy} style={styles.button} />
-        </View>
+        </Animated.View>
       </Modal>
     </>
   );
@@ -83,12 +92,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   title: {
-    fontSize: 18,
-    fontWeight: '700',
+    fontSize: fonts.heading,
+    fontWeight: fonts.bold,
     color: colors.surface,
   },
   message: {
-    fontSize: 13,
+    fontSize: fonts.body,
     lineHeight: 19,
     color: '#CBD5E1',
     textAlign: 'center',

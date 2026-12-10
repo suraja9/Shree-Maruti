@@ -3,7 +3,7 @@
 React Native (Expo) Android Invoice Management Application for **Shree Maruti** (`frontend/`), plus starter Node.js Express backend (`backend/`).
 
 ## Features (`frontend/`)
-- Animated startup truck loader (`0%`–`100%`) and Shree Maruti branded login
+- Shree Maruti app icon and navy splash screen (held until saved data is loaded, then fades out) and branded login
 - Business dashboard with invoiced revenue KPIs, outstanding (unpaid) total, SVG charts, and recent invoices
 - Dynamic multi-shipment invoice creation with precise paise GST math (CGST/SGST & IGST), preview, draft editing, and invoice duplication
 - New shipment rows copy the date, mode and remarks of the row above; a docket number already billed on another invoice is flagged before saving

@@ -1,6 +1,4 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useIsFocused } from '@react-navigation/native';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
@@ -24,7 +22,7 @@ import { StateMessage } from '../../components/common/StateMessage';
 import { InvoiceListItem } from '../../components/invoice/InvoiceListItem';
 import { useApp } from '../../hooks/useApp';
 import { getDashboardSummary } from '../../services/reports/reportsService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -37,7 +35,6 @@ const CHART_TABS = [
 ];
 
 export function DashboardScreen({ navigation }) {
-  const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { dataVersion, settings, user } = useApp();
   const [loading, setLoading] = useState(true);
@@ -53,13 +50,13 @@ export function DashboardScreen({ navigation }) {
     Animated.parallel([
       Animated.timing(contentOpacity, {
         toValue: 1,
-        duration: 340,
+        duration: motion.duration,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(contentY, {
         toValue: 0,
-        duration: 380,
+        duration: motion.duration,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
@@ -94,7 +91,6 @@ export function DashboardScreen({ navigation }) {
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={isFocused ? 'light' : 'dark'} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -442,16 +438,16 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   brandTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: fonts.heading,
+    fontWeight: fonts.bold,
     color: colors.surface,
     letterSpacing: 0.5,
   },
   greetingText: {
     marginTop: 3,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: '#CBD5E1',
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
   settingsBtn: {
     width: 40,
@@ -491,13 +487,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroActionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   heroActionSub: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.secondaryText,
   },
   heroGoPill: {
@@ -542,8 +538,8 @@ const styles = StyleSheet.create({
   },
   setupBannerText: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.warning,
     lineHeight: 17,
   },
@@ -559,7 +555,7 @@ const styles = StyleSheet.create({
   },
   disclaimerText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.primary,
     lineHeight: 15,
   },
@@ -582,8 +578,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   quickChipText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   sectionHeader: {
@@ -598,13 +594,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   sectionCaption: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: fonts.caption,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
   },
   countBadge: {
@@ -614,8 +610,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   countBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   chartTabBar: {
@@ -638,8 +634,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   chartTabText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
   },
   chartTabTextActive: {
@@ -650,8 +646,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   viewAllText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
 });

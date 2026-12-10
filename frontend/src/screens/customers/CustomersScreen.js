@@ -9,7 +9,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../../components/common/AppButton';
 import { BrandHeader } from '../../components/common/BrandHeader';
 import { StateMessage } from '../../components/common/StateMessage';
@@ -18,7 +17,7 @@ import { useApp } from '../../hooks/useApp';
 import { listCustomers, updateCustomer } from '../../services/customer/customerService';
 import { listInvoices } from '../../services/invoice/invoiceService';
 import { isIssued } from '../../services/mock/mockStore';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatINR, toPaise } from '../../utils/money';
 
 export function CustomersScreen({ navigation }) {
@@ -78,7 +77,7 @@ export function CustomersScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={styles.safeArea}>
       <BrandHeader
         title="Customers"
         subtitle="Manage billing accounts & GSTIN profiles"
@@ -232,7 +231,7 @@ export function CustomersScreen({ navigation }) {
           )}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -260,7 +259,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     paddingHorizontal: spacing.sm,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   filterRow: {
@@ -281,8 +280,8 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
   },
   filterChipTextActive: {
@@ -312,18 +311,18 @@ const styles = StyleSheet.create({
   },
   companyName: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   metaText: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
     marginTop: 2,
   },
   owedText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.warning,
     marginTop: 4,
   },
@@ -347,8 +346,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.primary,
   },
 });
