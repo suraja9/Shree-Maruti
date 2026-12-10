@@ -18,3 +18,11 @@ test('the phone screen lock must exist and be passed', async () => {
   globalThis.phoneLockPasses = true;
   assert.deepEqual(await confirmWithPhoneLock('Unlock'), { ok: true });
 });
+
+test('offline, Change Password never claims a change that did not happen', async () => {
+  const auth = await load('services/auth/authService.js');
+  await assert.rejects(
+    auth.changePassword({ currentPassword: 'old123', newPassword: 'new1234' }),
+    /no account password/
+  );
+});

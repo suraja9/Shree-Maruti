@@ -45,6 +45,7 @@ export function SettingsScreen() {
     settings.apiConfig?.useMockMode ?? true
   );
   const [saving, setSaving] = useState(false);
+  const offline = getApiConnectionState().useMockMode; // no server: data lives on this phone
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -186,29 +187,40 @@ export function SettingsScreen() {
             </View>
           </View>
 
-          <AppInput
-            label="Current Password"
-            value={currentPassword}
-            onChangeText={setCurrentPassword}
-            secureTextEntry
-            placeholder="Enter current password"
-          />
-          <AppInput
-            label="New Password"
-            value={newPassword}
-            onChangeText={setNewPassword}
-            secureTextEntry
-            placeholder="Minimum 6 characters"
-          />
+          {/* Offline there is no account password to change; the phone's screen lock protects the app. */}
+          {offline ? (
+            <Text style={styles.hint}>
+              Protected by this phone's screen lock (fingerprint, PIN or pattern).
+            </Text>
+          ) : (
+            <>
+              <AppInput
+                label="Current Password"
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                secureTextEntry
+                placeholder="Enter current password"
+              />
+              <AppInput
+                label="New Password"
+                value={newPassword}
+                onChangeText={setNewPassword}
+                secureTextEntry
+                placeholder="Minimum 6 characters"
+              />
+            </>
+          )}
           <View style={styles.twoCol}>
-            <AppButton
-              title="Change Password"
-              variant="outline"
-              size="sm"
-              onPress={handleChangePassword}
-              loading={changingPwd}
-              style={styles.col}
-            />
+            {offline ? null : (
+              <AppButton
+                title="Change Password"
+                variant="outline"
+                size="sm"
+                onPress={handleChangePassword}
+                loading={changingPwd}
+                style={styles.col}
+              />
+            )}
             <AppButton
               title="Logout"
               icon="logout"
@@ -386,7 +398,7 @@ export function SettingsScreen() {
         </View>
 
         {/* DATA KEPT ON THIS PHONE (no backend) */}
-        {getApiConnectionState().useMockMode && (
+        {offline && (
           <View style={[styles.card, shadows.card]}>
             <Text style={styles.cardTitle}>Data & Backup</Text>
             <Text style={styles.hint}>

@@ -104,10 +104,10 @@ export async function changePassword({ currentPassword, newPassword }) {
     throw new Error('New password must be at least 6 characters.');
   }
 
-  const { useMockMode } = getApiConnectionState();
-  if (useMockMode) {
-    await sleep(400);
-    return { ok: true, message: 'Password updated in local preview session.' };
+  // Offline there is no password to change (the phone's screen lock protects the app);
+  // never report a change that did not happen.
+  if (getApiConnectionState().useMockMode) {
+    throw new Error('There is no account password without a server.');
   }
 
   const response = await apiClient.post(API_ENDPOINTS.AUTH_CHANGE_PASSWORD, {
