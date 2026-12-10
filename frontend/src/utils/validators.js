@@ -26,6 +26,20 @@ export function stateFromGstin(gstin) {
   return isValidGstin(gstin) && GST_STATES[code] ? `${GST_STATES[code]} (${code})` : '';
 }
 
+// Short place for display, from an address written "..., City, State - PIN":
+// "Below Bank of India, Beltola Tiniali, Guwahati, Assam - 781028" -> "Guwahati, Assam".
+export function placeFromAddress(address) {
+  const parts = String(address || '')
+    .split(/[,\n]/)
+    .map((p) => p.replace(/\b\d{6}\b/, '').replace(/[\s\-–]+$/, '').trim())
+    .filter(Boolean);
+  const last = parts[parts.length - 1];
+  if (!last) return '';
+  const state = Object.values(GST_STATES).find((s) => s.toLowerCase() === last.toLowerCase());
+  if (!state) return last;
+  return parts.length > 1 ? `${parts[parts.length - 2]}, ${state}` : state;
+}
+
 export function isValidIfsc(value) {
   if (!value) return false;
   return IFSC_REGEX.test(String(value).trim().toUpperCase());

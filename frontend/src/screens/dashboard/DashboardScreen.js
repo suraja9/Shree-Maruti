@@ -24,6 +24,7 @@ import { useApp } from '../../hooks/useApp';
 import { getDashboardSummary } from '../../services/reports/reportsService';
 import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
+import { placeFromAddress } from '../../utils/validators';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -86,6 +87,7 @@ export function DashboardScreen({ navigation }) {
   const customerRevenue = data?.customerRevenue || [];
   const recentInvoices = data?.recentInvoices || [];
   const businessName = settings?.company?.businessName || 'SHREE MARUTI';
+  const place = placeFromAddress(settings?.company?.address);
   // Indian bank account numbers are 9 to 18 digits.
   const needsBankSetup = !/^\d{9,18}$/.test(String(settings?.bank?.accountNumber || '').replace(/\s/g, ''));
 
@@ -115,7 +117,8 @@ export function DashboardScreen({ navigation }) {
                 {businessName}
               </Text>
               <Text style={styles.greetingText} numberOfLines={1}>
-                Welcome, {user?.name || 'Accounts'} • {user?.branch || 'Guwahati'}
+                Welcome, {user?.name || 'Accounts'}
+                {place ? ` • ${place}` : ''}
               </Text>
             </View>
 

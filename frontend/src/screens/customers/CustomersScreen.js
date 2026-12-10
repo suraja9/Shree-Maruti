@@ -19,6 +19,7 @@ import { listInvoices } from '../../services/invoice/invoiceService';
 import { isIssued } from '../../services/mock/mockStore';
 import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatINR, toPaise } from '../../utils/money';
+import { placeFromAddress } from '../../utils/validators';
 
 export function CustomersScreen({ navigation }) {
   const { dataVersion, bumpDataVersion } = useApp();
@@ -61,7 +62,7 @@ export function CustomersScreen({ navigation }) {
     return customers.filter((c) => {
       if (!showInactive && !c.isActive) return false;
       if (!q) return true;
-      return [c.companyName, c.gstin, c.placeOfSupply, c.contactPerson].some((v) =>
+      return [c.companyName, c.gstin, c.placeOfSupply, c.billingAddress, c.contactPerson].some((v) =>
         (v || '').toLowerCase().includes(q)
       );
     });
@@ -91,7 +92,7 @@ export function CustomersScreen({ navigation }) {
             style={styles.searchInput}
             value={search}
             onChangeText={setSearch}
-            placeholder="Search company, GSTIN or state..."
+            placeholder="Search company, GSTIN or city..."
             placeholderTextColor={colors.mutedText}
           />
           {search ? (
@@ -184,7 +185,8 @@ export function CustomersScreen({ navigation }) {
                 GSTIN: {item.gstin || 'Unregistered'}
               </Text>
               <Text style={styles.metaText}>
-                {item.placeOfSupply} • {item.contactPerson || 'No contact'}
+                {placeFromAddress(item.billingAddress) || item.placeOfSupply} •{' '}
+                {item.contactPerson || 'No contact'}
               </Text>
               {owedPaise[item.id] ? (
                 <Text style={styles.owedText}>Owes {formatINR(owedPaise[item.id], true)}</Text>

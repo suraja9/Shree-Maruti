@@ -53,7 +53,6 @@ export async function login({ identifier, password, rememberMe }) {
           ? cleanIdentifier
           : `${cleanIdentifier}@shreemaruti.example`,
         role: 'Accounts & Billing',
-        branch: 'Beltola Tiniali, Guwahati',
       },
       isMockSession: true,
     };

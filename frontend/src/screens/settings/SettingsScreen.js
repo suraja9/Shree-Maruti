@@ -20,7 +20,7 @@ import { changePassword } from '../../services/auth/authService';
 import { confirmWithPhoneLock } from '../../services/auth/phoneLock';
 import { shareBackup } from '../../services/settings/settingsService';
 import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
-import { isValidGstin, isValidIfsc } from '../../utils/validators';
+import { isValidGstin, isValidIfsc, placeFromAddress } from '../../utils/validators';
 
 const TAX_MODES = [
   { label: 'CGST + SGST (Intra-State)', value: 'CGST_SGST' },
@@ -182,7 +182,7 @@ export function SettingsScreen() {
               <Text style={styles.profileName}>{user?.name || 'User'}</Text>
               <Text style={styles.profileMeta}>{user?.email}</Text>
               <Text style={styles.profileMeta}>
-                {user?.role} • {user?.branch}
+                {[user?.role, placeFromAddress(settings?.company?.address)].filter(Boolean).join(' • ')}
               </Text>
             </View>
           </View>

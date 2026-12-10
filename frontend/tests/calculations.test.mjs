@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getFinancialYear, getPresetRange } from '../src/utils/date.js';
 import { calculateInvoiceTotals, toPaise } from '../src/utils/money.js';
-import { stateFromGstin } from '../src/utils/validators.js';
+import { placeFromAddress, stateFromGstin } from '../src/utils/validators.js';
 
 test('toPaise reads typed amounts exactly', () => {
   assert.equal(toPaise('1,234.565'), 123457);
@@ -44,6 +44,14 @@ test('place of supply comes from the GSTIN state code', () => {
   assert.equal(stateFromGstin(' 18AAECS2980A1ZI '), 'Assam (18)');
   assert.equal(stateFromGstin('18AAECS2980'), '', 'incomplete GSTIN');
   assert.equal(stateFromGstin(''), '');
+});
+
+test('short place is the city and state from an address', () => {
+  assert.equal(placeFromAddress('Below Bank of India, MM Market, Beltola Tiniali, Guwahati, Assam - 781028'), 'Guwahati, Assam');
+  assert.equal(placeFromAddress('Opposite Paradise Hotel, GNB Road, Guwahati, Assam'), 'Guwahati, Assam');
+  assert.equal(placeFromAddress('Salt Lake Sector V, KOLKATA, WEST BENGAL 700091'), 'KOLKATA, West Bengal');
+  assert.equal(placeFromAddress('AT Road\nJorhat - 785001'), 'Jorhat', 'no state written');
+  assert.equal(placeFromAddress(''), '');
 });
 
 test('report shortcuts cover whole months and the April-March year', () => {
