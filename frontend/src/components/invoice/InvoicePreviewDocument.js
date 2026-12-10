@@ -200,7 +200,8 @@ export function InvoicePreviewDocument({ invoice, settings }) {
 
       <View style={styles.footerMeta}>
         <Text style={styles.footerText}>
-          {businessTitle} — Tax Invoice ({invoice.invoiceNumber || 'DRAFT'})
+          {businessTitle} — {getInvoiceTitle(invoice?.status)}
+          {invoice.invoiceNumber ? ` (${invoice.invoiceNumber})` : ''}
         </Text>
         <Text style={styles.footerText}>Page 1 of 1</Text>
       </View>

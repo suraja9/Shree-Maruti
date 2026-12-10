@@ -412,7 +412,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
     </div>
 
     <div class="footer-meta">
-      <div class="footer-left">${escapeHtml(businessTitle)} &mdash; Tax Invoice (${escapeHtml(invoice.invoiceNumber || 'DRAFT')})</div>
+      <div class="footer-left">${escapeHtml(businessTitle)} &mdash; ${getInvoiceTitle(invoice.status)}${invoice.invoiceNumber ? ` (${escapeHtml(invoice.invoiceNumber)})` : ''}</div>
       <div class="footer-right">Page 1 of 1</div>
     </div>
   </div>

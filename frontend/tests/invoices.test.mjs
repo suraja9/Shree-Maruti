@@ -73,6 +73,9 @@ test('the PDF title says what the invoice is', () => {
   assert.match(html('DRAFT'), /DRAFT - NOT A TAX INVOICE/);
   assert.match(html('CANCELLED', 'CR/BEL/0048'), /CANCELLED - NOT VALID/);
   assert.match(html('FINALIZED', 'CR/BEL/0048'), /class="banner">TAX INVOICE</);
+  // the footer must agree with the banner
+  assert.match(html('DRAFT'), /&mdash; DRAFT - NOT A TAX INVOICE</);
+  assert.match(html('FINALIZED', 'CR/BEL/0048'), /&mdash; TAX INVOICE \(CR\/BEL\/0048\)</);
 });
 
 test('a docket already on another invoice is found, unless that invoice is cancelled', async () => {
