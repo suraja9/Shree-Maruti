@@ -1,10 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
+import { Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppProvider } from './src/context/AppContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
 
 export default function App() {
-  return (
+  const app = (
     <SafeAreaProvider>
       <AppProvider>
         <StatusBar style="dark" />
@@ -12,4 +13,17 @@ export default function App() {
       </AppProvider>
     </SafeAreaProvider>
   );
+  if (Platform.OS !== 'web') return app;
+
+  // The screens are designed for phones; on a wide browser window keep a phone-width column.
+  return (
+    <View style={styles.webPage}>
+      <View style={styles.webColumn}>{app}</View>
+    </View>
+  );
 }
+
+const styles = StyleSheet.create({
+  webPage: { flex: 1, backgroundColor: '#CBD5E1' },
+  webColumn: { flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', overflow: 'hidden' },
+});
