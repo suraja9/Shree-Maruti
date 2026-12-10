@@ -190,11 +190,13 @@ export function CreateInvoiceScreen({ route, navigation }) {
     applyCustomerDetails(option?.raw);
   };
 
+  // A new row repeats the date, mode and remarks of the row above: shipments come in batches.
   const handleAddShipment = () => {
-    setShipments((prev) => [
-      ...prev,
-      createEmptyShipment(invoiceDate || todayStr, prev.length),
-    ]);
+    setShipments((prev) => {
+      const last = prev[prev.length - 1];
+      const row = createEmptyShipment(last?.date || invoiceDate || todayStr, prev.length);
+      return [...prev, last ? { ...row, mode: last.mode, remarks: last.remarks } : row];
+    });
   };
 
   const handleUpdateShipment = (index, field, value) => {
