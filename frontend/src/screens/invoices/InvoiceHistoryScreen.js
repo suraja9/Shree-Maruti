@@ -244,8 +244,12 @@ export function InvoiceHistoryScreen({ navigation }) {
           ListEmptyComponent={
             <StateMessage
               type="empty"
-              title="No matching invoices"
-              message="Try clearing filters or create a new invoice."
+              title={allInvoices.length ? 'No matching invoices' : 'No invoices yet'}
+              message={
+                allInvoices.length
+                  ? 'Try clearing filters or create a new invoice.'
+                  : 'Create your first invoice; it will be listed here.'
+              }
               actionLabel="Create Invoice"
               onAction={() => navigation.navigate('CreateInvoice')}
             />

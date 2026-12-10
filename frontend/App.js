@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppLockGate } from './src/components/common/AppLockGate';
+import { OfflineBanner } from './src/components/common/OfflineBanner';
 import { ToastProvider } from './src/components/common/Toast';
 import { AppProvider } from './src/context/AppContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
@@ -29,6 +30,7 @@ export default function App() {
         <AppLockGate>
           <ToastProvider>
             <AppNavigator />
+            <OfflineBanner />
           </ToastProvider>
         </AppLockGate>
       </AppProvider>
