@@ -271,19 +271,8 @@ export function DashboardScreen({ navigation }) {
                 </Text>
               </View>
 
-              {/* QUICK SHORTCUTS */}
+              {/* QUICK SHORTCUTS (new invoice is the big card above and the + tab) */}
               <View style={styles.quickRow}>
-                <Pressable
-                  style={[styles.quickChip, shadows.card]}
-                  onPress={() => navigation.navigate('CreateInvoice')}
-                >
-                  <MaterialCommunityIcons
-                    name="plus-circle-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.quickChipText}>New Invoice</Text>
-                </Pressable>
                 <Pressable
                   style={[styles.quickChip, shadows.card]}
                   onPress={() =>
