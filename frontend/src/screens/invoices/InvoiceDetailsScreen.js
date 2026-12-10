@@ -4,6 +4,7 @@ import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
 import { StateMessage } from '../../components/common/StateMessage';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
+import { InvoiceTotalSummary } from '../../components/invoice/InvoiceTotalSummary';
 import { useApp } from '../../hooks/useApp';
 import {
   deleteInvoice,
@@ -13,7 +14,6 @@ import {
   updateInvoice,
 } from '../../services/invoice/invoiceService';
 import { colors, radii, spacing } from '../../theme/tokens';
-import { formatINR } from '../../utils/money';
 
 export function InvoiceDetailsScreen({ route, navigation }) {
   const { invoiceId } = route.params;
@@ -142,16 +142,7 @@ export function InvoiceDetailsScreen({ route, navigation }) {
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {/* The document below is wider than a phone, so its totals are off-screen; repeat them here. */}
-      <View style={styles.summary}>
-        <Text style={styles.summaryLabel}>Invoice Total</Text>
-        <Text style={styles.summaryTotal}>{formatINR(invoice.grandTotal)}</Text>
-        <Text style={styles.summaryMeta}>
-          Taxable {formatINR(invoice.taxableValue)} • GST {formatINR(invoice.totalTaxAmount)} •{' '}
-          {invoice.shipments?.length || invoice.shipmentCount || 0} shipments
-        </Text>
-      </View>
-
+      <InvoiceTotalSummary invoice={invoice} />
       <InvoicePreviewDocument invoice={invoice} settings={settings} />
 
       {invoice.status !== 'DRAFT' ? (
@@ -261,27 +252,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     padding: spacing.lg,
     justifyContent: 'center',
-  },
-  summary: {
-    backgroundColor: colors.primary,
-    borderRadius: radii.md,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-  },
-  summaryLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#C7D6F0',
-  },
-  summaryTotal: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    marginVertical: 2,
-  },
-  summaryMeta: {
-    fontSize: 12,
-    color: '#C7D6F0',
   },
   lockNotice: {
     flexDirection: 'row',

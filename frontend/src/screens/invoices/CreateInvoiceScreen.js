@@ -15,6 +15,7 @@ import { AppInput } from '../../components/common/AppInput';
 import { DatePickerField } from '../../components/forms/DatePickerField';
 import { SelectModalField } from '../../components/forms/SelectModalField';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
+import { InvoiceTotalSummary } from '../../components/invoice/InvoiceTotalSummary';
 import { ShipmentCard } from '../../components/invoice/ShipmentCard';
 import { useApp } from '../../hooks/useApp';
 import { listCustomers } from '../../services/customer/customerService';
@@ -375,6 +376,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
           </View>
         ) : null}
 
+        <InvoiceTotalSummary invoice={previewInvoice} />
         <InvoicePreviewDocument invoice={previewInvoice} settings={settings} />
 
         <View style={styles.previewActions}>
