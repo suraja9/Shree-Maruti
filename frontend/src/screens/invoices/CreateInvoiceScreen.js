@@ -28,7 +28,7 @@ import {
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { formatDateDDMMYYYY } from '../../utils/date';
 import { calculateInvoiceTotals, formatINR } from '../../utils/money';
-import { isPositiveNumber, isValidGstin } from '../../utils/validators';
+import { isPositiveNumber, isValidGstin, stateFromGstin } from '../../utils/validators';
 
 const TAX_MODE_OPTIONS = [
   { label: 'Intra-State (CGST + SGST)', value: 'CGST_SGST', subtitle: 'Same state supply' },
@@ -170,7 +170,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
     setCustomerName(cust.companyName);
     setCustomerGstin(cust.gstin || '');
     setCustomerAddress(cust.billingAddress || '');
-    setPlaceOfSupply(cust.placeOfSupply || '');
+    // A registered customer's place of supply is their GSTIN state, even if a city was saved.
+    setPlaceOfSupply((stateFromGstin(cust.gstin) || cust.placeOfSupply || '').toUpperCase());
 
     // Automatically align tax treatment with customer's state code while keeping it configurable
     const custStateCode =
@@ -466,7 +467,11 @@ export function CreateInvoiceScreen({ route, navigation }) {
           <AppInput
             label="Customer GSTIN"
             value={customerGstin}
-            onChangeText={(val) => setCustomerGstin(val.toUpperCase())}
+            onChangeText={(val) => {
+              setCustomerGstin(val.toUpperCase());
+              const state = stateFromGstin(val);
+              if (state) setPlaceOfSupply(state.toUpperCase());
+            }}
             placeholder="e.g. 18AAECS2980A1ZI"
             autoCapitalize="characters"
             maxLength={15}
@@ -490,7 +495,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
                 required
                 value={placeOfSupply}
                 onChangeText={(val) => setPlaceOfSupply(val.toUpperCase())}
-                placeholder="GUWAHATI"
+                placeholder="ASSAM (18)"
                 autoCapitalize="characters"
                 error={errors.placeOfSupply}
               />

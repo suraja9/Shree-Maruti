@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getFinancialYear } from '../src/utils/date.js';
 import { calculateInvoiceTotals, toPaise } from '../src/utils/money.js';
+import { stateFromGstin } from '../src/utils/validators.js';
 
 test('toPaise reads typed amounts exactly', () => {
   assert.equal(toPaise('1,234.565'), 123457);
@@ -36,4 +37,11 @@ test('financial year runs April to March', () => {
   assert.equal(getFinancialYear('15/02/2027'), '2026-27');
   assert.equal(getFinancialYear('01/04/2026'), '2026-27');
   assert.equal(getFinancialYear('31/03/2026'), '2025-26');
+});
+
+test('place of supply comes from the GSTIN state code', () => {
+  assert.equal(stateFromGstin('19AAECE7741P1Z5'), 'West Bengal (19)');
+  assert.equal(stateFromGstin(' 18AAECS2980A1ZI '), 'Assam (18)');
+  assert.equal(stateFromGstin('18AAECS2980'), '', 'incomplete GSTIN');
+  assert.equal(stateFromGstin(''), '');
 });

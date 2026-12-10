@@ -81,7 +81,7 @@ export function CustomersScreen({ navigation }) {
             style={styles.searchInput}
             value={search}
             onChangeText={setSearch}
-            placeholder="Search company, GSTIN or city..."
+            placeholder="Search company, GSTIN or state..."
             placeholderTextColor={colors.mutedText}
           />
           {search ? (
@@ -174,7 +174,7 @@ export function CustomersScreen({ navigation }) {
                 GSTIN: {item.gstin || 'Unregistered'}
               </Text>
               <Text style={styles.metaText}>
-                Location: {item.placeOfSupply} • {item.contactPerson || 'No contact'}
+                {item.placeOfSupply} • {item.contactPerson || 'No contact'}
               </Text>
 
               <View style={styles.cardActions}>

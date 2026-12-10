@@ -14,7 +14,7 @@ import { AppInput } from '../../components/common/AppInput';
 import { useApp } from '../../hooks/useApp';
 import { createCustomer, updateCustomer } from '../../services/customer/customerService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { isValidEmail, isValidGstin, isValidPhone } from '../../utils/validators';
+import { isValidEmail, isValidGstin, isValidPhone, stateFromGstin } from '../../utils/validators';
 
 export function CustomerFormScreen({ route, navigation }) {
   const { bumpDataVersion } = useApp();
@@ -125,7 +125,12 @@ export function CustomerFormScreen({ route, navigation }) {
           <AppInput
             label="GSTIN"
             value={gstin}
-            onChangeText={(v) => setGstin(v.toUpperCase())}
+            onChangeText={(v) => {
+              setGstin(v.toUpperCase());
+              // A registered customer's place of supply is their GSTIN state.
+              const state = stateFromGstin(v);
+              if (state) setPlaceOfSupply(state.toUpperCase());
+            }}
             placeholder="e.g. 18AAECS2980A1ZI"
             autoCapitalize="characters"
             maxLength={15}
@@ -138,7 +143,7 @@ export function CustomerFormScreen({ route, navigation }) {
             required
             value={placeOfSupply}
             onChangeText={(v) => setPlaceOfSupply(v.toUpperCase())}
-            placeholder="e.g. GUWAHATI"
+            placeholder="State, e.g. ASSAM (18)"
             autoCapitalize="characters"
             editable={!isReadOnly}
             error={errors.placeOfSupply}
