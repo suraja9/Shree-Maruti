@@ -26,3 +26,18 @@ test('offline, Change Password never claims a change that did not happen', async
     /no account password/
   );
 });
+
+test('a wrong password does not end the session; a rejected token does', async () => {
+  const api = await load('services/api/apiClient.js');
+  let loggedOut = 0;
+  api.setUnauthorizedHandler(() => (loggedOut += 1));
+  const reply401 = (headers) =>
+    globalThis
+      .axiosOnError({ response: { status: 401, data: { message: 'Wrong password' } }, config: { headers } })
+      .catch((e) => e.message);
+
+  assert.equal(await reply401({}), 'Wrong password', 'the login request carries no token');
+  assert.equal(loggedOut, 0);
+  await reply401({ Authorization: 'Bearer expired' });
+  assert.equal(loggedOut, 1);
+});

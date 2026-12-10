@@ -69,7 +69,8 @@ apiClient.interceptors.response.use(
     }
 
     const { status, data } = error.response;
-    if (status === 401 && typeof unauthorizedHandler === 'function') {
+    // Only a rejected token means the session ended; a 401 on the login itself is a wrong password.
+    if (status === 401 && error.config?.headers?.Authorization && typeof unauthorizedHandler === 'function') {
       unauthorizedHandler();
     }
 
