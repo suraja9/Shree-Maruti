@@ -21,6 +21,9 @@ Until a backend is connected, invoices, customers and settings are saved in one 
 because the data is gone if the phone is lost or the app is uninstalled. Release builds start empty;
 development builds (`npx expo start`) start with demo data.
 
+The app opens only after the phone's screen lock (fingerprint, PIN or pattern), again after 5 minutes
+in the background, and before bank details are changed. The web preview is not locked.
+
 ## Run Frontend Locally
 ```bash
 cd frontend
