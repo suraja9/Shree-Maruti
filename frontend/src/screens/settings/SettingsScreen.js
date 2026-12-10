@@ -17,6 +17,7 @@ import { SelectModalField } from '../../components/forms/SelectModalField';
 import { useApp } from '../../hooks/useApp';
 import { getApiConnectionState } from '../../services/api/apiClient';
 import { changePassword } from '../../services/auth/authService';
+import { confirmWithPhoneLock } from '../../services/auth/phoneLock';
 import { shareBackup } from '../../services/settings/settingsService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { isValidGstin, isValidIfsc } from '../../utils/validators';
@@ -82,6 +83,18 @@ export function SettingsScreen() {
     if (sequenceChanged && !(Number.isInteger(sequence) && sequence >= 1)) {
       Alert.alert('Invalid Next Sequence #', 'Enter a whole number of 1 or more.');
       return;
+    }
+
+    // The bank account is printed on every invoice; a swapped number would redirect customer payments.
+    if (JSON.stringify(bank) !== JSON.stringify(settings.bank)) {
+      const { ok, noLock } = await confirmWithPhoneLock('Confirm the bank details change');
+      if (!ok) {
+        Alert.alert(
+          'Bank Details Not Saved',
+          noLock ? 'Set a screen lock on this phone first.' : 'The screen lock was not confirmed.'
+        );
+        return;
+      }
     }
 
     setSaving(true);
