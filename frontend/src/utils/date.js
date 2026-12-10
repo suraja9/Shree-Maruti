@@ -38,6 +38,19 @@ export function getFinancialYear(dateInput) {
   return `${start}-${String(start + 1).slice(-2)}`;
 }
 
+// Report shortcuts, as { from, to } in DD/MM/YYYY: 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_FY'.
+export function getPresetRange(preset, today = new Date()) {
+  const y = today.getFullYear();
+  const m = today.getMonth();
+  const range = (from, to) => ({ from: formatDateDDMMYYYY(from), to: formatDateDDMMYYYY(to) });
+  if (preset === 'LAST_MONTH') return range(new Date(y, m - 1, 1), new Date(y, m, 0));
+  if (preset === 'THIS_FY') {
+    const start = m < 3 ? y - 1 : y;
+    return range(new Date(start, 3, 1), new Date(start + 1, 2, 31));
+  }
+  return range(new Date(y, m, 1), new Date(y, m + 1, 0));
+}
+
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function getMonthLabel(monthKey) {

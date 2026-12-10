@@ -27,8 +27,14 @@ import {
   getReportsData,
 } from '../../services/reports/reportsService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { parseDDMMYYYY } from '../../utils/date';
+import { getPresetRange, parseDDMMYYYY } from '../../utils/date';
 import { formatINR } from '../../utils/money';
+
+const DATE_PRESETS = [
+  { key: 'THIS_MONTH', label: 'This Month' },
+  { key: 'LAST_MONTH', label: 'Last Month' },
+  { key: 'THIS_FY', label: 'This FY' },
+];
 
 export function ReportsScreen({ navigation }) {
   const { dataVersion, settings } = useApp();
@@ -138,6 +144,27 @@ export function ReportsScreen({ navigation }) {
                 <Text style={styles.clearText}>Reset</Text>
               </Pressable>
             ) : null}
+          </View>
+          {/* GST returns are filed by month, so these save typing two dates each time. */}
+          <View style={styles.presetRow}>
+            {DATE_PRESETS.map((p) => {
+              const range = getPresetRange(p.key);
+              const active = range.from === fromDateStr && range.to === toDateStr;
+              return (
+                <Pressable
+                  key={p.key}
+                  style={[styles.presetChip, active && styles.presetChipActive]}
+                  onPress={() => {
+                    setFromDateStr(range.from);
+                    setToDateStr(range.to);
+                  }}
+                >
+                  <Text style={[styles.presetText, active && styles.presetTextActive]}>
+                    {p.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
           <View style={styles.twoCol}>
             <View style={styles.col}>
@@ -310,6 +337,32 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
     color: colors.primary,
+  },
+  presetRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  presetChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  presetChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  presetText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  presetTextActive: {
+    color: colors.surface,
   },
   clearText: {
     fontSize: 12,

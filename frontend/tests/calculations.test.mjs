@@ -1,7 +1,7 @@
 // Run with: npm test
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getFinancialYear } from '../src/utils/date.js';
+import { getFinancialYear, getPresetRange } from '../src/utils/date.js';
 import { calculateInvoiceTotals, toPaise } from '../src/utils/money.js';
 import { stateFromGstin } from '../src/utils/validators.js';
 
@@ -44,4 +44,13 @@ test('place of supply comes from the GSTIN state code', () => {
   assert.equal(stateFromGstin(' 18AAECS2980A1ZI '), 'Assam (18)');
   assert.equal(stateFromGstin('18AAECS2980'), '', 'incomplete GSTIN');
   assert.equal(stateFromGstin(''), '');
+});
+
+test('report shortcuts cover whole months and the April-March year', () => {
+  const jan15 = new Date(2026, 0, 15);
+  assert.deepEqual(getPresetRange('THIS_MONTH', jan15), { from: '01/01/2026', to: '31/01/2026' });
+  assert.deepEqual(getPresetRange('LAST_MONTH', jan15), { from: '01/12/2025', to: '31/12/2025' });
+  assert.deepEqual(getPresetRange('THIS_FY', jan15), { from: '01/04/2025', to: '31/03/2026' });
+  assert.deepEqual(getPresetRange('THIS_FY', new Date(2026, 3, 1)), { from: '01/04/2026', to: '31/03/2027' });
+  assert.deepEqual(getPresetRange('LAST_MONTH', new Date(2026, 2, 31)).to, '28/02/2026');
 });
