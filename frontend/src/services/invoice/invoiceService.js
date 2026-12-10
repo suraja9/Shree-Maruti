@@ -10,6 +10,7 @@ import {
   getNextMockInvoiceNumber,
   mockStore,
   rebuildInvoiceWithTotals,
+  saveLocalData,
   takeNextMockInvoiceNumber,
 } from '../mock/mockStore';
 
@@ -80,6 +81,7 @@ export async function createInvoice(payload) {
     updatedAt: now,
   });
   mockStore.invoices.unshift(created);
+  await saveLocalData();
   return created;
 }
 
@@ -104,6 +106,7 @@ export async function updateInvoice(id, payload) {
     const updated = { ...existing, status: payload.status, updatedAt: now };
     if (payload.status === 'FINALIZED') updated.invoiceNumber = takeNextMockInvoiceNumber();
     mockStore.invoices[index] = updated;
+    await saveLocalData();
     return updated;
   }
 
@@ -120,6 +123,7 @@ export async function updateInvoice(id, payload) {
     updatedAt: now,
   });
   mockStore.invoices[index] = updated;
+  await saveLocalData();
   return updated;
 }
 
@@ -138,6 +142,7 @@ export async function deleteInvoice(id) {
     throw new Error('Only drafts can be deleted. Cancel a finalized invoice instead.');
   }
   mockStore.invoices.splice(index, 1);
+  await saveLocalData();
 }
 
 export async function generateOrDownloadInvoicePdf(invoice, settings) {

@@ -1,6 +1,6 @@
 import { API_ENDPOINTS } from '../../constants/endpoints';
 import { apiClient, getApiConnectionState } from '../api/apiClient';
-import { mockStore } from '../mock/mockStore';
+import { mockStore, saveLocalData } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -32,6 +32,7 @@ export async function createCustomer(payload) {
     createdAt: new Date().toISOString(),
   };
   mockStore.customers.unshift(created);
+  await saveLocalData();
   return created;
 }
 
@@ -53,5 +54,6 @@ export async function updateCustomer(id, payload) {
     updatedAt: new Date().toISOString(),
   };
   mockStore.customers[index] = updated;
+  await saveLocalData();
   return updated;
 }

@@ -15,7 +15,9 @@ import { AppInput } from '../../components/common/AppInput';
 import { StateMessage } from '../../components/common/StateMessage';
 import { SelectModalField } from '../../components/forms/SelectModalField';
 import { useApp } from '../../hooks/useApp';
+import { getApiConnectionState } from '../../services/api/apiClient';
 import { changePassword } from '../../services/auth/authService';
+import { shareBackup } from '../../services/settings/settingsService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { isValidGstin, isValidIfsc } from '../../utils/validators';
 
@@ -104,6 +106,18 @@ export function SettingsScreen() {
       Alert.alert('Save Failed', err.message || 'Unable to save settings.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const [backingUp, setBackingUp] = useState(false);
+  const handleBackup = async () => {
+    setBackingUp(true);
+    try {
+      await shareBackup();
+    } catch (err) {
+      Alert.alert('Backup Failed', err.message || 'Could not create the backup file.');
+    } finally {
+      setBackingUp(false);
     }
   };
 
@@ -358,6 +372,25 @@ export function SettingsScreen() {
           />
         </View>
 
+        {/* DATA KEPT ON THIS PHONE (no backend) */}
+        {getApiConnectionState().useMockMode && (
+          <View style={[styles.card, shadows.card]}>
+            <Text style={styles.cardTitle}>Data & Backup</Text>
+            <Text style={styles.hint}>
+              Invoices, customers and settings are saved on this phone only. If the phone is lost
+              or the app is uninstalled, they are gone. Back up often and keep the file somewhere
+              safe, such as email or Google Drive.
+            </Text>
+            <AppButton
+              title="Back Up Data"
+              icon="database-export-outline"
+              variant="outline"
+              onPress={handleBackup}
+              loading={backingUp}
+            />
+          </View>
+        )}
+
         {/* HOSTINGER BACKEND CONFIG */}
         <View style={[styles.card, shadows.card]}>
           <Text style={styles.cardTitle}>Backend API Configuration (Hostinger)</Text>
@@ -453,6 +486,12 @@ const styles = StyleSheet.create({
   },
   col: {
     flex: 1,
+  },
+  hint: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.secondaryText,
+    marginBottom: spacing.md,
   },
   switchRow: {
     flexDirection: 'row',

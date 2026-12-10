@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from 'rea
 import { configureApiConnection, setUnauthorizedHandler } from '../services/api/apiClient';
 import * as authService from '../services/auth/authService';
 import { INITIAL_SETTINGS } from '../services/mock/mockData';
+import { loadLocalData } from '../services/mock/mockStore';
 import * as settingsService from '../services/settings/settingsService';
 
 const AppContext = createContext(null);
@@ -48,6 +49,7 @@ export function AppProvider({ children }) {
     let mounted = true;
     (async () => {
       try {
+        loadLocalData();
         const session = await authService.restoreSession();
         if (mounted && session?.user) {
           setUser(session.user);
