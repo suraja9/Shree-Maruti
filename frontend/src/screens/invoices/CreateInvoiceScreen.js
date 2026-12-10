@@ -1,16 +1,18 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { usePreventRemove } from '@react-navigation/native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { AppInput } from '../../components/common/AppInput';
 import { DatePickerField } from '../../components/forms/DatePickerField';
 import { SelectModalField } from '../../components/forms/SelectModalField';
@@ -25,10 +27,11 @@ import {
   getNextInvoiceNumber,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
-import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { formatDateDDMMYYYY } from '../../utils/date';
 import { calculateInvoiceTotals, formatINR } from '../../utils/money';
 import { isPositiveNumber, isValidGstin, stateFromGstin } from '../../utils/validators';
+import { Touchable } from '../../components/common/Touchable';
 
 const TAX_MODE_OPTIONS = [
   { label: 'Intra-State (CGST + SGST)', value: 'CGST_SGST', subtitle: 'Same state supply' },
@@ -51,6 +54,7 @@ function createEmptyShipment(defaultDate, index) {
 
 export function CreateInvoiceScreen({ route, navigation }) {
   const { settings, bumpDataVersion, dataVersion } = useApp();
+  const toast = useToast();
   const editInvoice = route?.params?.editInvoice || null;
   const duplicateFrom = route?.params?.duplicateFrom || null;
   const isEditingDraft = Boolean(editInvoice && editInvoice.status === 'DRAFT');
@@ -132,6 +136,36 @@ export function CreateInvoiceScreen({ route, navigation }) {
     return [createEmptyShipment(todayStr, 0)];
   });
 
+  // Leaving with typed work asks first (Android back, header back). After a save it does not.
+  const formKey = JSON.stringify([
+    invoiceDate, customerId, customerName, customerGstin, customerAddress, placeOfSupply,
+    hsnSac, taxMode, cgstRate, sgstRate, igstRate, shipments,
+  ]);
+  const [startKey] = useState(formKey);
+  const [savedId, setSavedId] = useState(null);
+  // On the preview step, back returns to the form instead.
+  usePreventRemove((formKey !== startKey || step === 'PREVIEW') && !savedId, ({ data }) => {
+    if (step === 'PREVIEW') {
+      setStep('FORM');
+      return;
+    }
+    const leave = () => navigation.dispatch(data.action);
+    if (Platform.OS === 'web') {
+      if (window.confirm('Discard this invoice? What you typed will be lost.')) leave();
+      return;
+    }
+    Alert.alert('Discard this invoice?', 'What you typed will be lost.', [
+      { text: 'Keep Editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: leave },
+    ]);
+  });
+  useEffect(() => {
+    if (savedId) navigation.replace('InvoiceDetails', { invoiceId: savedId });
+  }, [savedId, navigation]);
+
+  const scrollRef = useRef(null);
+  const rowY = useRef({});
+
   const [errors, setErrors] = useState({});
   const [shipmentErrors, setShipmentErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -196,6 +230,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   // A new row repeats the date, mode and remarks of the row above: shipments come in batches.
   const handleAddShipment = () => {
+    if (!motion.reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setShipments((prev) => {
       const last = prev[prev.length - 1];
       const row = createEmptyShipment(last?.date || invoiceDate || todayStr, prev.length);
@@ -219,6 +254,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   const handleRemoveShipment = (index) => {
     if (shipments.length <= 1) return;
+    if (!motion.reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setShipments((prev) =>
       prev
         .filter((_, idx) => idx !== index)
@@ -271,10 +307,10 @@ export function CreateInvoiceScreen({ route, navigation }) {
     setErrors(nextErrors);
     setShipmentErrors(nextShpErrors);
 
-    return (
-      Object.keys(nextErrors).length === 0 &&
-      Object.keys(nextShpErrors).length === 0
-    );
+    // Where the first problem is, so the form can scroll to it; null when all is fine.
+    if (Object.keys(nextErrors).length > 0) return 'top';
+    const firstRow = Object.keys(nextShpErrors)[0];
+    return firstRow === undefined ? null : Number(firstRow);
   };
 
   const buildPayload = (statusValue) => ({
@@ -304,11 +340,11 @@ export function CreateInvoiceScreen({ route, navigation }) {
   });
 
   const handleGoToPreview = () => {
-    if (!validateAll()) {
-      Alert.alert(
-        'Incomplete Details',
-        'Please fix the highlighted invoice or shipment fields before previewing.'
-      );
+    const problem = validateAll();
+    if (problem !== null) {
+      toast('Fix the fields marked in red', 'warning');
+      const y = problem === 'top' ? 0 : (rowY.current[problem] || 0) - spacing.md;
+      scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: true });
       return;
     }
     setStep('PREVIEW');
@@ -330,19 +366,12 @@ export function CreateInvoiceScreen({ route, navigation }) {
         saved = await createInvoice(payload);
       }
       bumpDataVersion();
-      Alert.alert(
-        targetStatus === 'DRAFT' ? 'Draft Saved' : 'Invoice Finalized',
+      toast(
         targetStatus === 'DRAFT'
-          ? 'The draft has been saved. It gets an invoice number when you finalize it.'
-          : `Invoice ${saved.invoiceNumber} has been saved.`,
-        [
-          {
-            text: 'View Invoice',
-            onPress: () =>
-              navigation.replace('InvoiceDetails', { invoiceId: saved.id }),
-          },
-        ]
+          ? 'Draft saved. It gets a number when you finalize it.'
+          : `Invoice ${saved.invoiceNumber} finalized`
       );
+      setSavedId(saved.id);
     } catch (err) {
       Alert.alert('Save Failed', err.message || 'Could not save invoice.');
     } finally {
@@ -412,6 +441,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -541,17 +571,20 @@ export function CreateInvoiceScreen({ route, navigation }) {
             }
             onRemove={() => handleRemoveShipment(idx)}
             canRemove={shipments.length > 1}
+            onLayout={(e) => {
+              rowY.current[idx] = e.nativeEvent.layout.y;
+            }}
           />
         ))}
 
-        <Pressable style={styles.addMoreRowBtn} onPress={handleAddShipment}>
+        <Touchable style={styles.addMoreRowBtn} onPress={handleAddShipment}>
           <MaterialCommunityIcons
             name="plus-circle-outline"
             size={18}
             color={colors.primary}
           />
           <Text style={styles.addMoreText}>Add Another Shipment Entry</Text>
-        </Pressable>
+        </Touchable>
 
         {/* SECTION C: GST CALCULATION */}
         <View style={[styles.sectionCard, shadows.card]}>

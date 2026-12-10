@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 import { StatusBadge } from '../common/StatusBadge';
+import { Touchable } from '../common/Touchable';
 
 export function InvoiceListItem({
   invoice,
@@ -10,8 +11,9 @@ export function InvoiceListItem({
   showTaxable = false,
   actions,
 }) {
+  const count = invoice.shipmentCount || invoice.shipments?.length || 0;
   return (
-    <Pressable
+    <Touchable
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -42,7 +44,7 @@ export function InvoiceListItem({
             </Text>
           ) : (
             <Text style={styles.taxableText}>
-              {invoice.shipmentCount || invoice.shipments?.length || 0} shipments
+              {count} {count === 1 ? 'shipment' : 'shipments'}
             </Text>
           )}
         </View>
@@ -57,7 +59,7 @@ export function InvoiceListItem({
       </View>
 
       {actions ? <View style={styles.actionsRow}>{actions}</View> : null}
-    </Pressable>
+    </Touchable>
   );
 }
 

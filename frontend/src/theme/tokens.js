@@ -38,8 +38,10 @@ export const fonts = {
 };
 
 // One speed for every screen animation (ms), so the app moves the same way everywhere.
+// reduced: the phone's "remove animations" setting is on (App.js keeps it current).
 export const motion = {
   duration: 250,
+  reduced: false,
 };
 
 export const spacing = {

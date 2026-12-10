@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -24,6 +23,7 @@ import {
 } from '../../services/invoice/invoiceService';
 import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { getMonthKey, getMonthLabel, parseDDMMYYYY } from '../../utils/date';
+import { Touchable } from '../../components/common/Touchable';
 
 const STATUS_OPTIONS = [
   { label: 'All Statuses', value: 'ALL' },
@@ -143,17 +143,17 @@ export function InvoiceHistoryScreen({ navigation }) {
               placeholderTextColor={colors.mutedText}
             />
             {search ? (
-              <Pressable onPress={() => setSearch('')}>
+              <Touchable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search">
                 <MaterialCommunityIcons
                   name="close-circle"
                   size={18}
                   color={colors.mutedText}
                 />
-              </Pressable>
+              </Touchable>
             ) : null}
           </View>
 
-          <Pressable
+          <Touchable
             style={[
               styles.filterToggleBtn,
               activeFilterCount > 0 && styles.filterToggleActive,
@@ -168,7 +168,7 @@ export function InvoiceHistoryScreen({ navigation }) {
             {activeFilterCount > 0 ? (
               <Text style={styles.filterCountText}>{activeFilterCount}</Text>
             ) : null}
-          </Pressable>
+          </Touchable>
         </View>
 
         {showFilters ? (
@@ -198,7 +198,7 @@ export function InvoiceHistoryScreen({ navigation }) {
               onChange={setDateFilter}
             />
 
-            <Pressable
+            <Touchable
               onPress={() => {
                 setStatusFilter('ALL');
                 setMonthFilter('ALL');
@@ -207,7 +207,7 @@ export function InvoiceHistoryScreen({ navigation }) {
               style={styles.clearFiltersBtn}
             >
               <Text style={styles.clearFiltersText}>Clear All Filters</Text>
-            </Pressable>
+            </Touchable>
           </View>
         ) : null}
       </View>
@@ -259,7 +259,7 @@ export function InvoiceHistoryScreen({ navigation }) {
               }
               actions={
                 <>
-                  <Pressable
+                  <Touchable
                     style={styles.quickBtn}
                     onPress={() => handleViewPdf(item)}
                     disabled={busyId === item.id}
@@ -270,9 +270,9 @@ export function InvoiceHistoryScreen({ navigation }) {
                       color={colors.primary}
                     />
                     <Text style={styles.quickBtnText}>PDF</Text>
-                  </Pressable>
+                  </Touchable>
 
-                  <Pressable
+                  <Touchable
                     style={styles.quickBtn}
                     onPress={() => handleShare(item)}
                     disabled={busyId === item.id}
@@ -283,9 +283,9 @@ export function InvoiceHistoryScreen({ navigation }) {
                       color={colors.primary}
                     />
                     <Text style={styles.quickBtnText}>Share</Text>
-                  </Pressable>
+                  </Touchable>
 
-                  <Pressable
+                  <Touchable
                     style={styles.quickBtn}
                     onPress={() =>
                       navigation.navigate('CreateInvoice', { duplicateFrom: item })
@@ -297,10 +297,10 @@ export function InvoiceHistoryScreen({ navigation }) {
                       color={colors.primary}
                     />
                     <Text style={styles.quickBtnText}>Duplicate</Text>
-                  </Pressable>
+                  </Touchable>
 
                   {item.status === 'DRAFT' ? (
-                    <Pressable
+                    <Touchable
                       style={[styles.quickBtn, styles.editDraftBtn]}
                       onPress={() =>
                         navigation.navigate('CreateInvoice', { editInvoice: item })
@@ -314,7 +314,7 @@ export function InvoiceHistoryScreen({ navigation }) {
                       <Text style={[styles.quickBtnText, { color: colors.warning }]}>
                         Edit Draft
                       </Text>
-                    </Pressable>
+                    </Touchable>
                   ) : null}
                 </>
               }

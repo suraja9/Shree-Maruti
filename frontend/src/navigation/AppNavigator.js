@@ -31,6 +31,7 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={{
         headerShown: false,
+        animation: 'shift',
         tabBarActiveTintColor: colors.primary,
         tabBarInactiveTintColor: colors.secondaryText,
         // A custom height replaces React Navigation's own, so add the room for Android's buttons back.
@@ -142,6 +143,10 @@ export function AppNavigator() {
           headerStyle: { backgroundColor: colors.primary },
           headerTintColor: colors.surface,
           headerTitleStyle: { fontWeight: fonts.bold, fontSize: fonts.heading },
+          headerShadowVisible: false,
+          // Detail screens push in from the side; Create Invoice rises from the bottom (a new task).
+          animation: 'ios_from_right',
+          contentStyle: { backgroundColor: colors.background },
         }}
       >
         {!isAuthenticated ? (
@@ -161,6 +166,7 @@ export function AppNavigator() {
               name="CreateInvoice"
               component={CreateInvoiceScreen}
               options={({ route }) => ({
+                animation: 'slide_from_bottom',
                 title: route?.params?.editInvoice
                   ? 'Edit Draft Invoice'
                   : route?.params?.duplicateFrom

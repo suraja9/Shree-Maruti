@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -16,6 +15,7 @@ import {
   RevenueTrendChart,
 } from '../../components/charts/NativeCharts';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { BrandHeader } from '../../components/common/BrandHeader';
 import { StateMessage } from '../../components/common/StateMessage';
 import { DatePickerField } from '../../components/forms/DatePickerField';
@@ -28,6 +28,7 @@ import {
 import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { getPresetRange, parseDDMMYYYY } from '../../utils/date';
 import { formatINR } from '../../utils/money';
+import { Touchable } from '../../components/common/Touchable';
 
 const DATE_PRESETS = [
   { key: 'THIS_MONTH', label: 'This Month' },
@@ -37,6 +38,7 @@ const DATE_PRESETS = [
 
 export function ReportsScreen({ navigation }) {
   const { dataVersion, settings } = useApp();
+  const toast = useToast();
   const [fromDateStr, setFromDateStr] = useState('');
   const [toDateStr, setToDateStr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -86,7 +88,7 @@ export function ReportsScreen({ navigation }) {
     try {
       const res = await exportReportCsv(report);
       if (res.exportedOnWeb) {
-        Alert.alert('CSV Prepared', 'CSV export generated in memory for web mode.');
+        toast('CSV file downloaded');
       }
     } catch (err) {
       Alert.alert('Export Error', err.message || 'Failed to export Excel CSV.');
@@ -134,14 +136,14 @@ export function ReportsScreen({ navigation }) {
           <View style={styles.filterHeader}>
             <Text style={styles.filterTitle}>Date-Range Filter</Text>
             {fromDateStr || toDateStr ? (
-              <Pressable
+              <Touchable
                 onPress={() => {
                   setFromDateStr('');
                   setToDateStr('');
                 }}
               >
                 <Text style={styles.clearText}>Reset</Text>
-              </Pressable>
+              </Touchable>
             ) : null}
           </View>
           {/* GST returns are filed by month, so these save typing two dates each time. */}
@@ -150,7 +152,7 @@ export function ReportsScreen({ navigation }) {
               const range = getPresetRange(p.key);
               const active = range.from === fromDateStr && range.to === toDateStr;
               return (
-                <Pressable
+                <Touchable
                   key={p.key}
                   style={[styles.presetChip, active && styles.presetChipActive]}
                   onPress={() => {
@@ -161,7 +163,7 @@ export function ReportsScreen({ navigation }) {
                   <Text style={[styles.presetText, active && styles.presetTextActive]}>
                     {p.label}
                   </Text>
-                </Pressable>
+                </Touchable>
               );
             })}
           </View>

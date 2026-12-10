@@ -2,7 +2,6 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
@@ -20,6 +19,7 @@ import { isIssued } from '../../services/mock/mockStore';
 import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatINR, toPaise } from '../../utils/money';
 import { placeFromAddress } from '../../utils/validators';
+import { Touchable } from '../../components/common/Touchable';
 
 export function CustomersScreen({ navigation }) {
   const { dataVersion, bumpDataVersion } = useApp();
@@ -96,14 +96,14 @@ export function CustomersScreen({ navigation }) {
             placeholderTextColor={colors.mutedText}
           />
           {search ? (
-            <Pressable onPress={() => setSearch('')}>
+            <Touchable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search">
               <MaterialCommunityIcons name="close-circle" size={18} color={colors.mutedText} />
-            </Pressable>
+            </Touchable>
           ) : null}
         </View>
 
         <View style={styles.filterRow}>
-          <Pressable
+          <Touchable
             style={[styles.filterChip, !showInactive && styles.filterChipActive]}
             onPress={() => setShowInactive((prev) => !prev)}
           >
@@ -115,7 +115,7 @@ export function CustomersScreen({ navigation }) {
             >
               {showInactive ? 'Showing: All' : 'Showing: Active Only'}
             </Text>
-          </Pressable>
+          </Touchable>
 
           <AppButton
             title="Add Customer"
@@ -165,7 +165,7 @@ export function CustomersScreen({ navigation }) {
             />
           }
           renderItem={({ item }) => (
-            <Pressable
+            <Touchable
               style={[styles.card, shadows.card]}
               onPress={() =>
                 navigation.navigate('CustomerForm', {
@@ -193,7 +193,7 @@ export function CustomersScreen({ navigation }) {
               ) : null}
 
               <View style={styles.cardActions}>
-                <Pressable
+                <Touchable
                   style={styles.actionPill}
                   onPress={() =>
                     navigation.navigate('CustomerForm', {
@@ -208,9 +208,9 @@ export function CustomersScreen({ navigation }) {
                     color={colors.primary}
                   />
                   <Text style={styles.actionText}>Edit</Text>
-                </Pressable>
+                </Touchable>
 
-                <Pressable
+                <Touchable
                   style={styles.actionPill}
                   onPress={() => handleToggleActive(item)}
                 >
@@ -227,9 +227,9 @@ export function CustomersScreen({ navigation }) {
                   >
                     {item.isActive ? 'Deactivate' : 'Activate'}
                   </Text>
-                </Pressable>
+                </Touchable>
               </View>
-            </Pressable>
+            </Touchable>
           )}
         />
       )}

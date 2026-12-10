@@ -2,7 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Polygon, Rect } from 'react-native-svg';
-import { colors, radii, spacing, fonts } from '../../theme/tokens';
+import { colors, radii, spacing, fonts, motion } from '../../theme/tokens';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 const TRUCK_WIDTH = 58;
@@ -75,6 +75,7 @@ export function TruckLoader({
   const bounce = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    if (motion.reduced) return undefined; // the truck stands still; the label still says Loading
     const bounceLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(bounce, {

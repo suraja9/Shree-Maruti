@@ -13,7 +13,6 @@ export function SummaryCard({
 }) {
   return (
     <View style={[styles.card, shadows.card, style]}>
-      <View style={[styles.topAccent, { backgroundColor: accentColor }]} />
       <View style={styles.inner}>
         <View style={styles.headerRow}>
           <Text style={styles.title} numberOfLines={2}>
@@ -43,10 +42,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     overflow: 'hidden',
-  },
-  topAccent: {
-    height: 3,
-    width: '100%',
   },
   inner: {
     padding: spacing.md,

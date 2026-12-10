@@ -5,7 +5,6 @@ import {
   Easing,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Switch,
@@ -19,6 +18,7 @@ import { BrandLogo } from '../../components/common/BrandLogo';
 import { useApp } from '../../hooks/useApp';
 import { getApiConnectionState } from '../../services/api/apiClient';
 import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
+import { Touchable } from '../../components/common/Touchable';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -40,6 +40,13 @@ export function LoginScreen() {
   const contentOpacity = useRef(new Animated.Value(0.25)).current;
 
   useEffect(() => {
+    if (motion.reduced) {
+      badgeScale.setValue(1);
+      heroTextY.setValue(0);
+      cardY.setValue(0);
+      contentOpacity.setValue(1);
+      return;
+    }
     Animated.parallel([
       Animated.spring(badgeScale, {
         toValue: 1,
@@ -210,10 +217,11 @@ export function LoginScreen() {
                 secureTextEntry={!showPassword}
                 rightIcon={showPassword ? 'eye-off-outline' : 'eye-outline'}
                 onPressRightIcon={() => setShowPassword((prev) => !prev)}
+                rightIconLabel={showPassword ? 'Hide password' : 'Show password'}
                 error={fieldErrors.password}
               />
 
-              <Pressable
+              <Touchable
                 style={styles.rememberRow}
                 onPress={() => setRememberMe((prev) => !prev)}
               >
@@ -231,7 +239,7 @@ export function LoginScreen() {
                   trackColor={{ false: colors.borderStrong, true: '#93B4E8' }}
                   thumbColor={rememberMe ? colors.primary : '#F1F5F9'}
                 />
-              </Pressable>
+              </Touchable>
 
               {submitError ? (
                 <View style={styles.errorBanner}>

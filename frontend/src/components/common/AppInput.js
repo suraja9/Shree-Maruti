@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radii, spacing, fonts } from '../../theme/tokens';
+import { Touchable } from './Touchable';
 
 export function AppInput({
   label,
@@ -10,6 +11,7 @@ export function AppInput({
   leftIcon,
   rightIcon,
   onPressRightIcon,
+  rightIconLabel,
   editable = true,
   multiline = false,
   style,
@@ -62,13 +64,15 @@ export function AppInput({
           {...rest}
         />
         {rightIcon ? (
-          <Pressable
+          <Touchable
             onPress={onPressRightIcon}
             style={styles.rightBtn}
             disabled={!onPressRightIcon}
+            accessibilityRole="button"
+            accessibilityLabel={rightIconLabel}
           >
             <MaterialCommunityIcons name={rightIcon} size={20} color={colors.secondaryText} />
-          </Pressable>
+          </Touchable>
         ) : null}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}

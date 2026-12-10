@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, spacing, fonts } from '../../theme/tokens';
+import { LIGHT_RIPPLE, Touchable } from './Touchable';
 
 /**
  * Navy header for the tab screens, matching the Dashboard. It also fills the status-bar area,
@@ -28,13 +29,14 @@ export function BrandHeader({
         </View>
 
         {onPressSettings ? (
-          <Pressable
+          <Touchable
             style={styles.iconButton}
+            android_ripple={{ ...LIGHT_RIPPLE, borderless: true, radius: 22 }}
             onPress={onPressSettings}
             accessibilityLabel="Open Settings"
           >
             <MaterialCommunityIcons name="cog-outline" size={22} color={colors.surface} />
-          </Pressable>
+          </Touchable>
         ) : null}
       </View>
       <View style={styles.accentStrip} />

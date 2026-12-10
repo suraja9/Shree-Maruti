@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { AppInput } from '../../components/common/AppInput';
 import { StateMessage } from '../../components/common/StateMessage';
 import { SelectModalField } from '../../components/forms/SelectModalField';
@@ -29,6 +30,7 @@ const TAX_MODES = [
 
 export function SettingsScreen() {
   const { settings, saveSettings, refreshSettings, user, logout } = useApp();
+  const toast = useToast();
 
   // The invoice counter moves on every finalize, so load fresh values before showing the form
   // (showing it earlier would let the reload overwrite what the user is typing).
@@ -115,7 +117,7 @@ export function SettingsScreen() {
           useMockMode,
         },
       });
-      Alert.alert('Saved', 'Business, invoice & server settings updated.');
+      toast('Settings saved');
     } catch (err) {
       Alert.alert('Save Failed', err.message || 'Unable to save settings.');
     } finally {
@@ -141,7 +143,7 @@ export function SettingsScreen() {
       const res = await changePassword({ currentPassword, newPassword });
       setCurrentPassword('');
       setNewPassword('');
-      Alert.alert('Password Updated', res.message || 'Password updated.');
+      toast(res.message || 'Password updated');
     } catch (err) {
       Alert.alert('Update Failed', err.message || 'Could not update password.');
     } finally {

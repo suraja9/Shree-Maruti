@@ -4,13 +4,14 @@ import { formatINR } from '../../utils/money';
 
 // The invoice document is wider than a phone, so its totals are off-screen; repeat them above it.
 export function InvoiceTotalSummary({ invoice }) {
+  const count = invoice.shipments?.length || invoice.shipmentCount || 0;
   return (
     <View style={styles.summary}>
       <Text style={styles.label}>Invoice Total</Text>
       <Text style={styles.total}>{formatINR(invoice.grandTotal)}</Text>
       <Text style={styles.meta}>
         Taxable {formatINR(invoice.taxableValue)} • GST {formatINR(invoice.totalTaxAmount)} •{' '}
-        {invoice.shipments?.length || invoice.shipmentCount || 0} shipments
+        {count} {count === 1 ? 'shipment' : 'shipments'}
       </Text>
     </View>
   );

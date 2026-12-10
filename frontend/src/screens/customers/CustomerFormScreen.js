@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { AppInput } from '../../components/common/AppInput';
 import { useApp } from '../../hooks/useApp';
 import { createCustomer, updateCustomer } from '../../services/customer/customerService';
@@ -18,6 +19,7 @@ import { isValidEmail, isValidGstin, isValidPhone, stateFromGstin } from '../../
 
 export function CustomerFormScreen({ route, navigation }) {
   const { bumpDataVersion } = useApp();
+  const toast = useToast();
   const initialMode = route?.params?.mode || 'create'; // 'create' | 'edit' | 'view'
   const existing = route?.params?.customer || null;
   const onCreatedCallback = route?.params?.onCustomerCreated;
@@ -82,6 +84,7 @@ export function CustomerFormScreen({ route, navigation }) {
       if (typeof onCreatedCallback === 'function') {
         onCreatedCallback(saved);
       }
+      toast('Customer saved');
       navigation.goBack();
     } catch (err) {
       Alert.alert('Save Failed', err.message || 'Unable to save customer.');

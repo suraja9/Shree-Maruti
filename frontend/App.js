@@ -1,14 +1,24 @@
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { Platform, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AppLockGate } from './src/components/common/AppLockGate';
+import { ToastProvider } from './src/components/common/Toast';
 import { AppProvider } from './src/context/AppContext';
 import { AppNavigator } from './src/navigation/AppNavigator';
+import { motion } from './src/theme/tokens';
 
 // Keep the splash until saved data is loaded (AppNavigator hides it), then fade out.
 SplashScreen.preventAutoHideAsync();
 SplashScreen.setOptions({ duration: 250, fade: true });
+
+// Follow the phone's "remove animations" setting: animations then finish at once.
+const setReducedMotion = (on) => {
+  motion.reduced = on;
+  motion.duration = on ? 0 : 250;
+};
+AccessibilityInfo.isReduceMotionEnabled().then(setReducedMotion).catch(() => {});
+AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
 
 export default function App() {
   const app = (
@@ -17,7 +27,9 @@ export default function App() {
         {/* Every screen has a navy top, so the clock and battery icons are white. */}
         <StatusBar style="light" />
         <AppLockGate>
-          <AppNavigator />
+          <ToastProvider>
+            <AppNavigator />
+          </ToastProvider>
         </AppLockGate>
       </AppProvider>
     </SafeAreaProvider>
