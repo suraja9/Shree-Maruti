@@ -6,6 +6,7 @@ import { StateMessage } from '../../components/common/StateMessage';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
 import { useApp } from '../../hooks/useApp';
 import {
+  deleteInvoice,
   getInvoiceById,
   previewInvoicePdf,
   shareInvoicePdf,
@@ -21,6 +22,7 @@ export function InvoiceDetailsScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
+  const [deleted, setDeleted] = useState(false);
 
   const loadInvoice = useCallback(async () => {
     setLoading(true);
@@ -91,6 +93,29 @@ export function InvoiceDetailsScreen({ route, navigation }) {
       ]
     );
   };
+
+  const handleDeleteDraft = async () => {
+    setActionBusy(true);
+    try {
+      await deleteInvoice(invoice.id);
+      setDeleted(true);
+      bumpDataVersion();
+      navigation.goBack();
+    } catch (err) {
+      Alert.alert('Delete Failed', err.message || 'Could not delete draft.');
+      setActionBusy(false);
+    }
+  };
+
+  const confirmDeleteDraft = () => {
+    Alert.alert('Delete this draft?', 'The draft will be removed. This cannot be undone.', [
+      { text: 'Keep Draft', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: handleDeleteDraft },
+    ]);
+  };
+
+  // The screen is closing; without this the reload would flash "invoice not found".
+  if (deleted) return null;
 
   if (loading && !invoice) {
     return (
@@ -183,6 +208,16 @@ export function InvoiceDetailsScreen({ route, navigation }) {
             icon="send-check-outline"
             variant="outline"
             onPress={() => handleStatusChange('SENT')}
+            disabled={actionBusy}
+          />
+        ) : null}
+
+        {invoice.status === 'DRAFT' ? (
+          <AppButton
+            title="Delete Draft"
+            icon="trash-can-outline"
+            variant="danger"
+            onPress={confirmDeleteDraft}
             disabled={actionBusy}
           />
         ) : null}

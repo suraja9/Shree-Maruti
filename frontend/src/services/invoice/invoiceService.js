@@ -123,6 +123,23 @@ export async function updateInvoice(id, payload) {
   return updated;
 }
 
+// Only drafts can be deleted: they hold no invoice number, so no number goes missing.
+export async function deleteInvoice(id) {
+  const { useMockMode } = getApiConnectionState();
+  if (!useMockMode) {
+    await apiClient.delete(`${API_ENDPOINTS.INVOICES}/${id}`);
+    return;
+  }
+
+  await sleep(150);
+  const index = mockStore.invoices.findIndex((inv) => inv.id === id);
+  if (index === -1) throw new Error('Invoice not found.');
+  if (mockStore.invoices[index].status !== 'DRAFT') {
+    throw new Error('Only drafts can be deleted. Cancel a finalized invoice instead.');
+  }
+  mockStore.invoices.splice(index, 1);
+}
+
 export async function generateOrDownloadInvoicePdf(invoice, settings) {
   const safeName = `${String(invoice.invoiceNumber || `draft_${invoice.id}`).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
   const { useMockMode, baseUrl } = getApiConnectionState();
