@@ -16,7 +16,10 @@ import { StateMessage } from '../../components/common/StateMessage';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useApp } from '../../hooks/useApp';
 import { listCustomers, updateCustomer } from '../../services/customer/customerService';
+import { listInvoices } from '../../services/invoice/invoiceService';
+import { isIssued } from '../../services/mock/mockStore';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { formatINR, toPaise } from '../../utils/money';
 
 export function CustomersScreen({ navigation }) {
   const { dataVersion, bumpDataVersion } = useApp();
@@ -26,13 +29,21 @@ export function CustomersScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [customers, setCustomers] = useState([]);
+  const [owedPaise, setOwedPaise] = useState({}); // customer id -> unpaid total
 
   const loadCustomers = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
     setError('');
     try {
-      const list = await listCustomers();
+      const [list, invoices] = await Promise.all([listCustomers(), listInvoices()]);
       setCustomers(list);
+      const owed = {};
+      for (const inv of invoices) {
+        if (isIssued(inv) && !inv.paidAt && inv.customerId) {
+          owed[inv.customerId] = (owed[inv.customerId] || 0) + (inv.grandTotalPaise ?? toPaise(inv.grandTotal));
+        }
+      }
+      setOwedPaise(owed);
     } catch (err) {
       setError(err.message || 'Unable to load customers.');
     } finally {
@@ -176,6 +187,9 @@ export function CustomersScreen({ navigation }) {
               <Text style={styles.metaText}>
                 {item.placeOfSupply} • {item.contactPerson || 'No contact'}
               </Text>
+              {owedPaise[item.id] ? (
+                <Text style={styles.owedText}>Owes {formatINR(owedPaise[item.id], true)}</Text>
+              ) : null}
 
               <View style={styles.cardActions}>
                 <Pressable
@@ -306,6 +320,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.secondaryText,
     marginTop: 2,
+  },
+  owedText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.warning,
+    marginTop: 4,
   },
   cardActions: {
     flexDirection: 'row',

@@ -8,7 +8,7 @@ import test from 'node:test';
 register('./stubs.mjs', import.meta.url);
 const load = (path) => import(new URL(`../src/${path}`, import.meta.url).href);
 const svc = await load('services/invoice/invoiceService.js');
-const { mockStore } = await load('services/mock/mockStore.js');
+const { mockStore, computeDashboardSummary } = await load('services/mock/mockStore.js');
 const settingsSvc = await load('services/settings/settingsService.js');
 const auth = await load('services/auth/authService.js');
 const api = await load('services/api/apiClient.js');
@@ -86,4 +86,17 @@ test('a docket already on another invoice is found, unless that invoice is cance
   assert.deepEqual(await svc.findBilledDockets(['DUP-1'], inv.id), [], 'its own invoice does not count');
   await svc.updateInvoice(inv.id, { status: 'CANCELLED', allowStatusTransitionOnly: true });
   assert.deepEqual(await svc.findBilledDockets(['DUP-1']), []);
+});
+
+test('only issued invoices can be paid; outstanding counts the unpaid ones', async () => {
+  const fin = await svc.createInvoice({ ...base, status: 'FINALIZED' }); // 100 + 18% IGST = 118
+  const draft = await svc.createInvoice({ ...base, status: 'DRAFT' });
+  await assert.rejects(svc.setInvoicePaid(draft.id, true), /Only finalized or sent/);
+
+  const outstanding = () => Math.round(computeDashboardSummary().summary.outstandingAmount * 100);
+  const before = outstanding();
+  assert.ok((await svc.setInvoicePaid(fin.id, true)).paidAt);
+  assert.equal(before - outstanding(), 11800, 'paid invoice leaves outstanding');
+  assert.equal((await svc.setInvoicePaid(fin.id, false)).paidAt, null);
+  assert.equal(outstanding(), before);
 });

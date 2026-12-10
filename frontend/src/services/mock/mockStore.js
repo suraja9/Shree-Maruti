@@ -129,6 +129,12 @@ export function computeDashboardSummary() {
     0
   );
 
+  const unpaidInvoices = activeInvoices.filter((inv) => !inv.paidAt);
+  const outstandingPaise = unpaidInvoices.reduce(
+    (sum, inv) => sum + (inv.grandTotalPaise ?? toPaise(inv.grandTotal)),
+    0
+  );
+
   const monthlyMap = {};
   const customerMap = {};
 
@@ -183,6 +189,8 @@ export function computeDashboardSummary() {
       totalInvoicedAmount: fromPaise(totalInvoicedPaise),
       currentMonthInvoicedRevenue: fromPaise(currentMonthPaise),
       totalInvoices: activeInvoices.length,
+      outstandingAmount: fromPaise(outstandingPaise),
+      unpaidCount: unpaidInvoices.length,
       totalCustomers: mockStore.customers.filter((c) => c.isActive).length,
       currentMonthLabel: getMonthLabel(currentMonthKey),
     },

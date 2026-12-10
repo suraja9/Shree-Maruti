@@ -24,7 +24,10 @@ export function InvoiceListItem({
           <Text style={styles.invoiceNumber}>{invoice.invoiceNumber || 'Draft'}</Text>
           <Text style={styles.dateText}>{invoice.invoiceDate}</Text>
         </View>
-        <StatusBadge status={invoice.status} />
+        <View style={styles.badges}>
+          {invoice.paidAt ? <StatusBadge status="PAID" /> : null}
+          <StatusBadge status={invoice.status} />
+        </View>
       </View>
 
       <Text style={styles.customerName} numberOfLines={1}>
@@ -80,6 +83,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  badges: {
+    flexDirection: 'row',
+    gap: 4,
   },
   invoiceNumber: {
     fontSize: 15,

@@ -8,6 +8,7 @@ const STATUS_MAP = {
   CANCELLED: { bg: colors.brandRedSoft, text: colors.brandRed, label: 'CANCELLED' },
   ACTIVE: { bg: colors.successSoft, text: colors.success, label: 'ACTIVE' },
   INACTIVE: { bg: '#F1F5F9', text: colors.secondaryText, label: 'INACTIVE' },
+  PAID: { bg: colors.success, text: '#FFFFFF', label: 'PAID' },
 };
 
 export function StatusBadge({ status }) {

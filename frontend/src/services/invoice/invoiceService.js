@@ -8,6 +8,7 @@ import { buildInvoicePdfHtml } from '../../utils/invoiceHtml';
 import { apiClient, getApiConnectionState, getAuthToken } from '../api/apiClient';
 import {
   getNextMockInvoiceNumber,
+  isIssued,
   mockStore,
   rebuildInvoiceWithTotals,
   saveLocalData,
@@ -137,6 +138,28 @@ export async function updateInvoice(id, payload) {
     invoiceNumber: payload.status === 'FINALIZED' ? takeNextMockInvoiceNumber() : '',
     updatedAt: now,
   });
+  mockStore.invoices[index] = updated;
+  await saveLocalData();
+  return updated;
+}
+
+// Payment is tracked apart from the status: paidAt is when it was marked paid, or null.
+export async function setInvoicePaid(id, paid) {
+  const { useMockMode } = getApiConnectionState();
+  if (!useMockMode) {
+    const response = await apiClient.patch(`${API_ENDPOINTS.INVOICES}/${id}/payment`, { paid });
+    return response.data?.invoice || response.data;
+  }
+
+  await sleep(150);
+  const index = mockStore.invoices.findIndex((inv) => inv.id === id);
+  if (index === -1) throw new Error('Invoice not found.');
+  const existing = mockStore.invoices[index];
+  if (paid && !isIssued(existing)) {
+    throw new Error('Only finalized or sent invoices can be marked as paid.');
+  }
+  const now = new Date().toISOString();
+  const updated = { ...existing, paidAt: paid ? now : null, updatedAt: now };
   mockStore.invoices[index] = updated;
   await saveLocalData();
   return updated;

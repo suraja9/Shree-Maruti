@@ -231,6 +231,17 @@ export function DashboardScreen({ navigation }) {
                   tintColor={colors.primarySoft}
                   style={styles.gridItem}
                 />
+                {summary.outstandingAmount != null ? (
+                  <SummaryCard
+                    title="Outstanding (Not Yet Paid)"
+                    value={formatINR(summary.outstandingAmount)}
+                    subtitle={`${summary.unpaidCount || 0} unpaid invoices`}
+                    icon="cash-clock"
+                    accentColor={colors.warning}
+                    tintColor={colors.warningSoft}
+                    style={styles.gridItemWide}
+                  />
+                ) : null}
               </View>
 
               {/* The default account number is a masked placeholder; it is printed on every invoice. */}
@@ -525,6 +536,10 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     width: '48.5%',
+    marginBottom: spacing.sm,
+  },
+  gridItemWide: {
+    width: '100%',
     marginBottom: spacing.sm,
   },
   setupBanner: {

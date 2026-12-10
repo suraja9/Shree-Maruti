@@ -10,10 +10,12 @@ import {
   deleteInvoice,
   getInvoiceById,
   previewInvoicePdf,
+  setInvoicePaid,
   shareInvoicePdf,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
 import { colors, radii, spacing } from '../../theme/tokens';
+import { formatDateDDMMYYYY } from '../../utils/date';
 
 export function InvoiceDetailsScreen({ route, navigation }) {
   const { invoiceId } = route.params;
@@ -75,6 +77,18 @@ export function InvoiceDetailsScreen({ route, navigation }) {
       bumpDataVersion();
     } catch (err) {
       Alert.alert('Update Failed', err.message || 'Could not update status.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
+  const handleSetPaid = async (paid) => {
+    setActionBusy(true);
+    try {
+      setInvoice(await setInvoicePaid(invoice.id, paid));
+      bumpDataVersion();
+    } catch (err) {
+      Alert.alert('Update Failed', err.message || 'Could not update payment.');
     } finally {
       setActionBusy(false);
     }
@@ -158,6 +172,13 @@ export function InvoiceDetailsScreen({ route, navigation }) {
         </View>
       ) : null}
 
+      {invoice.paidAt ? (
+        <View style={styles.paidNotice}>
+          <MaterialCommunityIcons name="cash-check" size={18} color={colors.success} />
+          <Text style={styles.paidNoticeText}>Paid on {formatDateDDMMYYYY(invoice.paidAt)}</Text>
+        </View>
+      ) : null}
+
       <View style={styles.actionsGrid}>
         <AppButton
           title="View PDF"
@@ -214,6 +235,16 @@ export function InvoiceDetailsScreen({ route, navigation }) {
           />
         ) : null}
 
+        {invoice.status === 'FINALIZED' || invoice.status === 'SENT' ? (
+          <AppButton
+            title={invoice.paidAt ? 'Mark as Unpaid' : 'Mark as Paid'}
+            icon={invoice.paidAt ? 'cash-remove' : 'cash-check'}
+            variant={invoice.paidAt ? 'outline' : 'success'}
+            onPress={() => handleSetPaid(!invoice.paidAt)}
+            disabled={actionBusy}
+          />
+        ) : null}
+
         {invoice.status === 'DRAFT' ? (
           <AppButton
             title="Delete Draft"
@@ -252,6 +283,20 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
     padding: spacing.lg,
     justifyContent: 'center',
+  },
+  paidNotice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.successSoft,
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  paidNoticeText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.success,
   },
   lockNotice: {
     flexDirection: 'row',
