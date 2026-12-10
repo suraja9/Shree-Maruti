@@ -89,6 +89,8 @@ export function DashboardScreen({ navigation }) {
   const customerRevenue = data?.customerRevenue || [];
   const recentInvoices = data?.recentInvoices || [];
   const businessName = settings?.company?.businessName || 'SHREE MARUTI';
+  // Indian bank account numbers are 9 to 18 digits.
+  const needsBankSetup = !/^\d{9,18}$/.test(String(settings?.bank?.accountNumber || '').replace(/\s/g, ''));
 
   return (
     <View style={styles.screen}>
@@ -230,6 +232,21 @@ export function DashboardScreen({ navigation }) {
                   style={styles.gridItem}
                 />
               </View>
+
+              {/* The default account number is a masked placeholder; it is printed on every invoice. */}
+              {needsBankSetup ? (
+                <Pressable
+                  style={styles.setupBanner}
+                  onPress={() => navigation.navigate('Settings')}
+                >
+                  <MaterialCommunityIcons name="bank-outline" size={18} color={colors.warning} />
+                  <Text style={styles.setupBannerText}>
+                    Finish setup: enter your real bank account number in Settings. It is printed on
+                    every invoice.
+                  </Text>
+                  <MaterialCommunityIcons name="chevron-right" size={18} color={colors.warning} />
+                </Pressable>
+              ) : null}
 
               {/* INVOICED REVENUE NOTICE */}
               <View style={styles.disclaimerRow}>
@@ -509,6 +526,22 @@ const styles = StyleSheet.create({
   gridItem: {
     width: '48.5%',
     marginBottom: spacing.sm,
+  },
+  setupBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.warningSoft,
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  setupBannerText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.warning,
+    lineHeight: 17,
   },
   disclaimerRow: {
     flexDirection: 'row',
