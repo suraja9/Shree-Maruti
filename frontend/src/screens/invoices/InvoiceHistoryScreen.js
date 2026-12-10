@@ -85,7 +85,7 @@ export function InvoiceHistoryScreen({ navigation }) {
       if (dateFilter && inv.invoiceDate !== dateFilter) return false;
       if (q) {
         return (
-          inv.invoiceNumber.toLowerCase().includes(q) ||
+          (inv.invoiceNumber || '').toLowerCase().includes(q) ||
           (inv.customerName || '').toLowerCase().includes(q)
         );
       }

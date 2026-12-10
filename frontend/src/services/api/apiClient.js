@@ -1,13 +1,21 @@
 import axios from 'axios';
-import * as SecureStore from 'expo-secure-store';
-import { STORAGE_KEYS } from '../../constants/endpoints';
 
 let unauthorizedHandler = null;
+// Held in memory so requests carry it even when "Keep me signed in" is off.
+let authToken = null;
 let runtimeBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim() || '';
 let runtimeUseMockMode = !runtimeBaseUrl || process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
 
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
+}
+
+export function setAuthToken(token) {
+  authToken = token || null;
+}
+
+export function getAuthToken() {
+  return authToken;
 }
 
 export function configureApiConnection({ baseUrl, useMockMode }) {
@@ -35,17 +43,12 @@ export const apiClient = axios.create({
 });
 
 apiClient.interceptors.request.use(
-  async (config) => {
+  (config) => {
     if (runtimeBaseUrl) {
       config.baseURL = runtimeBaseUrl;
     }
-    try {
-      const token = await SecureStore.getItemAsync(STORAGE_KEYS.AUTH_TOKEN);
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-      }
-    } catch {
-      // SecureStore unavailable on unsupported environments (e.g. web preview)
+    if (authToken) {
+      config.headers.Authorization = `Bearer ${authToken}`;
     }
     return config;
   },

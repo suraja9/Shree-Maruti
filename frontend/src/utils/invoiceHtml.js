@@ -334,7 +334,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
         <table class="kv-table">
           <tr>
             <td class="kv-label">Invoice No:</td>
-            <td class="kv-val">${escapeHtml(invoice.invoiceNumber)}</td>
+            <td class="kv-val">${escapeHtml(invoice.invoiceNumber || 'DRAFT')}</td>
           </tr>
           <tr>
             <td class="kv-label">Dated:</td>
@@ -405,7 +405,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
     </div>
 
     <div class="footer-meta">
-      <div class="footer-left">${escapeHtml(businessTitle)} &mdash; Tax Invoice (${escapeHtml(invoice.invoiceNumber)})</div>
+      <div class="footer-left">${escapeHtml(businessTitle)} &mdash; Tax Invoice (${escapeHtml(invoice.invoiceNumber || 'DRAFT')})</div>
       <div class="footer-right">Page 1 of 1</div>
     </div>
   </div>

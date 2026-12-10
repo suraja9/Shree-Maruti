@@ -21,7 +21,7 @@ export function InvoiceListItem({
     >
       <View style={styles.topRow}>
         <View style={styles.leftTop}>
-          <Text style={styles.invoiceNumber}>{invoice.invoiceNumber}</Text>
+          <Text style={styles.invoiceNumber}>{invoice.invoiceNumber || 'Draft'}</Text>
           <Text style={styles.dateText}>{invoice.invoiceDate}</Text>
         </View>
         <StatusBadge status={invoice.status} />

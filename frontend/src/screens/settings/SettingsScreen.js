@@ -24,7 +24,12 @@ const TAX_MODES = [
 ];
 
 export function SettingsScreen() {
-  const { settings, saveSettings, user, logout } = useApp();
+  const { settings, saveSettings, refreshSettings, user, logout } = useApp();
+
+  // The invoice counter moves on every finalize, so load fresh values when opened.
+  useEffect(() => {
+    refreshSettings();
+  }, [refreshSettings]);
 
   const [company, setCompany] = useState(settings.company);
   const [bank, setBank] = useState(settings.bank);
@@ -64,14 +69,18 @@ export function SettingsScreen() {
       return;
     }
 
+    // Send the counter only if the user changed it, so saving never moves it back.
+    const { nextSequence, ...invoiceRest } = invoiceCfg;
+    const sequenceChanged = String(nextSequence) !== String(settings.invoice?.nextSequence);
+
     setSaving(true);
     try {
       await saveSettings({
         company,
         bank,
         invoice: {
-          ...invoiceCfg,
-          nextSequence: Number(invoiceCfg.nextSequence) || 1,
+          ...invoiceRest,
+          ...(sequenceChanged && { nextSequence: Number(nextSequence) || 1 }),
           defaultCgstRate: Number(invoiceCfg.defaultCgstRate) || 0,
           defaultSgstRate: Number(invoiceCfg.defaultSgstRate) || 0,
           defaultIgstRate: Number(invoiceCfg.defaultIgstRate) || 0,

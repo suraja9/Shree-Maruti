@@ -1,31 +1,36 @@
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
-import * as SecureStore from 'expo-secure-store';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { API_ENDPOINTS, STORAGE_KEYS } from '../../constants/endpoints';
+import { API_ENDPOINTS } from '../../constants/endpoints';
 import { getMonthKey, parseDDMMYYYY } from '../../utils/date';
 import { buildInvoicePdfHtml } from '../../utils/invoiceHtml';
-import { apiClient, getApiConnectionState } from '../api/apiClient';
+import { apiClient, getApiConnectionState, getAuthToken } from '../api/apiClient';
 import {
   getNextMockInvoiceNumber,
-  incrementMockInvoiceSequence,
   mockStore,
   rebuildInvoiceWithTotals,
+  takeNextMockInvoiceNumber,
 } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Allowed status changes. A finalized invoice is never edited, only moved forward or cancelled.
+const STATUS_FLOW = {
+  DRAFT: ['FINALIZED'],
+  FINALIZED: ['SENT', 'CANCELLED'],
+  SENT: ['CANCELLED'],
+};
+
+// Preview only: the real number is given when the invoice is finalized.
 export async function getNextInvoiceNumber() {
   const { useMockMode } = getApiConnectionState();
   if (!useMockMode) {
     try {
       const response = await apiClient.get(`${API_ENDPOINTS.INVOICES}/next-number`);
-      if (response.data?.invoiceNumber) {
-        return response.data.invoiceNumber;
-      }
+      return response.data?.invoiceNumber || '';
     } catch {
-      // Fallback to local sequence preview if endpoint unavailable
+      return '';
     }
   }
   return getNextMockInvoiceNumber();
@@ -96,14 +101,12 @@ export async function createInvoice(payload) {
   const now = new Date().toISOString();
   const created = rebuildInvoiceWithTotals({
     ...payload,
+    invoiceNumber: payload.status === 'FINALIZED' ? takeNextMockInvoiceNumber() : '',
     id: `inv-${Date.now()}`,
     createdAt: now,
     updatedAt: now,
   });
   mockStore.invoices.unshift(created);
-  if (created.invoiceNumber === getNextMockInvoiceNumber()) {
-    incrementMockInvoiceSequence();
-  }
   return created;
 }
 
@@ -118,9 +121,20 @@ export async function updateInvoice(id, payload) {
   const index = mockStore.invoices.findIndex((inv) => inv.id === id);
   if (index === -1) throw new Error('Invoice not found.');
   const existing = mockStore.invoices[index];
+  const now = new Date().toISOString();
 
-  // Enforce controlled editing: finalized/sent invoices cannot be silently edited
-  if (existing.status !== 'DRAFT' && !payload.allowStatusTransitionOnly) {
+  // A status change applies the status only, never other fields.
+  if (payload.allowStatusTransitionOnly) {
+    if (!STATUS_FLOW[existing.status]?.includes(payload.status)) {
+      throw new Error(`A ${existing.status} invoice cannot be changed to ${payload.status}.`);
+    }
+    const updated = { ...existing, status: payload.status, updatedAt: now };
+    if (payload.status === 'FINALIZED') updated.invoiceNumber = takeNextMockInvoiceNumber();
+    mockStore.invoices[index] = updated;
+    return updated;
+  }
+
+  if (existing.status !== 'DRAFT') {
     throw new Error(
       'Finalized invoices cannot be modified directly. Duplicate the invoice to issue a corrected version.'
     );
@@ -129,14 +143,15 @@ export async function updateInvoice(id, payload) {
   const updated = rebuildInvoiceWithTotals({
     ...existing,
     ...payload,
-    updatedAt: new Date().toISOString(),
+    invoiceNumber: payload.status === 'FINALIZED' ? takeNextMockInvoiceNumber() : '',
+    updatedAt: now,
   });
   mockStore.invoices[index] = updated;
   return updated;
 }
 
 export async function generateOrDownloadInvoicePdf(invoice, settings) {
-  const safeName = `${String(invoice.invoiceNumber || 'invoice').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
+  const safeName = `${String(invoice.invoiceNumber || `draft_${invoice.id}`).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
   const { useMockMode, baseUrl } = getApiConnectionState();
 
   if (Platform.OS === 'web') {
@@ -148,12 +163,7 @@ export async function generateOrDownloadInvoicePdf(invoice, settings) {
   const destFile = new File(Paths.document, safeName);
 
   if (!useMockMode && baseUrl) {
-    let token = null;
-    try {
-      token = await SecureStore.getItemAsync(STORAGE_KEYS.AUTH_TOKEN);
-    } catch {
-      token = null;
-    }
+    const token = getAuthToken();
     const pdfUrl = `${baseUrl}${API_ENDPOINTS.INVOICES}/${invoice.id}/pdf`;
     const downloaded = await File.downloadFileAsync(pdfUrl, destFile, {
       idempotent: true,
@@ -184,7 +194,7 @@ export async function previewInvoicePdf(invoice, settings) {
   if (canPreview) {
     await result.file.preview({
       mimeType: 'application/pdf',
-      title: `Invoice ${invoice.invoiceNumber}`,
+      title: `Invoice ${invoice.invoiceNumber || 'Draft'}`,
     });
     return result;
   }
@@ -193,7 +203,7 @@ export async function previewInvoicePdf(invoice, settings) {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(result.uri, {
       mimeType: 'application/pdf',
-      dialogTitle: `View Invoice ${invoice.invoiceNumber}`,
+      dialogTitle: `View Invoice ${invoice.invoiceNumber || 'Draft'}`,
       UTI: 'com.adobe.pdf',
     });
   }
@@ -211,7 +221,7 @@ export async function shareInvoicePdf(invoice, settings) {
 
   await Sharing.shareAsync(result.uri, {
     mimeType: 'application/pdf',
-    dialogTitle: `Share Invoice ${invoice.invoiceNumber}`,
+    dialogTitle: `Share Invoice ${invoice.invoiceNumber || 'Draft'}`,
     UTI: 'com.adobe.pdf',
   });
   return result;

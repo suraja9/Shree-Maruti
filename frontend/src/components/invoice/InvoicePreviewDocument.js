@@ -63,7 +63,7 @@ export function InvoicePreviewDocument({ invoice, settings }) {
           <Text style={styles.colHeading}>INVOICE DETAILS</Text>
           <View style={styles.kvRow}>
             <Text style={styles.kvLabel}>Invoice No:</Text>
-            <Text style={styles.kvVal}>{invoice.invoiceNumber}</Text>
+            <Text style={styles.kvVal}>{invoice.invoiceNumber || 'DRAFT'}</Text>
           </View>
           <View style={styles.kvRow}>
             <Text style={styles.kvLabel}>Dated:</Text>
@@ -199,7 +199,7 @@ export function InvoicePreviewDocument({ invoice, settings }) {
 
       <View style={styles.footerMeta}>
         <Text style={styles.footerText}>
-          {businessTitle} — Tax Invoice ({invoice.invoiceNumber})
+          {businessTitle} — Tax Invoice ({invoice.invoiceNumber || 'DRAFT'})
         </Text>
         <Text style={styles.footerText}>Page 1 of 1</Text>
       </View>

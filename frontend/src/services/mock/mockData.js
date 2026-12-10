@@ -216,7 +216,7 @@ export const INITIAL_INVOICES = [
   }),
   buildInvoice({
     id: 'inv-44',
-    invoiceNumber: 'CR/BEL/0044',
+    invoiceNumber: '', // drafts get a number only when finalized
     invoiceDate: '04/12/2026',
     customerId: 'cust-3',
     customerName: 'NORTHEAST AGRO TECH LLP',

@@ -16,8 +16,15 @@ export function getNextMockInvoiceNumber() {
   return formatInvoiceNumber(prefix, nextSequence, paddingLength);
 }
 
-export function incrementMockInvoiceSequence() {
-  mockStore.settings.invoice.nextSequence += 1;
+// Numbers are given only when an invoice is finalized, so drafts never leave gaps.
+// Skips numbers already used, e.g. after "Next Sequence #" is set back in Settings.
+export function takeNextMockInvoiceNumber() {
+  let number;
+  do {
+    number = getNextMockInvoiceNumber();
+    mockStore.settings.invoice.nextSequence += 1;
+  } while (mockStore.invoices.some((inv) => inv.invoiceNumber === number));
+  return number;
 }
 
 export function rebuildInvoiceWithTotals(payload) {

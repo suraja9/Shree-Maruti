@@ -1,6 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { API_ENDPOINTS, STORAGE_KEYS } from '../../constants/endpoints';
-import { apiClient, getApiConnectionState } from '../api/apiClient';
+import { apiClient, getApiConnectionState, setAuthToken } from '../api/apiClient';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -65,6 +65,7 @@ export async function login({ identifier, password, rememberMe }) {
     sessionData = response.data;
   }
 
+  setAuthToken(sessionData?.token);
   if (rememberMe && sessionData?.token) {
     await safeSetItem(STORAGE_KEYS.AUTH_TOKEN, sessionData.token);
     await safeSetItem(STORAGE_KEYS.AUTH_USER, JSON.stringify(sessionData.user));
@@ -82,6 +83,7 @@ export async function restoreSession() {
   if (!token || !userJson) return null;
   try {
     const user = JSON.parse(userJson);
+    setAuthToken(token);
     return { token, user };
   } catch {
     return null;
@@ -89,6 +91,7 @@ export async function restoreSession() {
 }
 
 export async function logout() {
+  setAuthToken(null);
   await safeDeleteItem(STORAGE_KEYS.AUTH_TOKEN);
   await safeDeleteItem(STORAGE_KEYS.AUTH_USER);
 }

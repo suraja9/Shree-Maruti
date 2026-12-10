@@ -59,9 +59,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   const [step, setStep] = useState('FORM'); // 'FORM' | 'PREVIEW'
   const [customers, setCustomers] = useState([]);
-  const [invoiceNumber, setInvoiceNumber] = useState(
-    editInvoice?.invoiceNumber || ''
-  );
+  // Shown only: the number is given when the invoice is finalized.
+  const [numberPreview, setNumberPreview] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(
     editInvoice?.invoiceDate || todayStr
   );
@@ -143,15 +142,13 @@ export function CreateInvoiceScreen({ route, navigation }) {
       } catch {
         // handled when user opens customer picker
       }
-      if (!isEditingDraft) {
-        const nextNum = await getNextInvoiceNumber();
-        if (mounted) setInvoiceNumber(nextNum);
-      }
+      const nextNum = await getNextInvoiceNumber();
+      if (mounted) setNumberPreview(nextNum);
     })();
     return () => {
       mounted = false;
     };
-  }, [isEditingDraft, dataVersion]);
+  }, [dataVersion]);
 
   const customerOptions = useMemo(
     () =>
@@ -237,7 +234,6 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   const validateAll = () => {
     const nextErrors = {};
-    if (!invoiceNumber.trim()) nextErrors.invoiceNumber = 'Invoice number is required.';
     if (!invoiceDate.trim()) nextErrors.invoiceDate = 'Invoice date is required.';
     if (!customerName.trim()) nextErrors.customerName = 'Please select or enter a customer.';
     if (!customerAddress.trim()) nextErrors.customerAddress = 'Customer address is required.';
@@ -272,7 +268,6 @@ export function CreateInvoiceScreen({ route, navigation }) {
   };
 
   const buildPayload = (statusValue) => ({
-    invoiceNumber: invoiceNumber.trim(),
     invoiceDate: invoiceDate.trim(),
     customerId: customerId || null,
     customerName: customerName.trim(),
@@ -322,7 +317,9 @@ export function CreateInvoiceScreen({ route, navigation }) {
       bumpDataVersion();
       Alert.alert(
         targetStatus === 'DRAFT' ? 'Draft Saved' : 'Invoice Finalized',
-        `Invoice ${saved.invoiceNumber} has been saved.`,
+        targetStatus === 'DRAFT'
+          ? 'The draft has been saved. It gets an invoice number when you finalize it.'
+          : `Invoice ${saved.invoiceNumber} has been saved.`,
         [
           {
             text: 'View Invoice',
@@ -339,7 +336,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
   };
 
   if (step === 'PREVIEW') {
-    const previewInvoice = buildPayload(isEditingDraft ? 'DRAFT' : 'FINALIZED');
+    const previewInvoice = { ...buildPayload('FINALIZED'), invoiceNumber: numberPreview };
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={styles.previewBanner}>
@@ -401,12 +398,10 @@ export function CreateInvoiceScreen({ route, navigation }) {
           <View style={styles.twoCol}>
             <View style={styles.col}>
               <AppInput
-                label="Invoice Number"
-                required
-                value={invoiceNumber}
-                onChangeText={setInvoiceNumber}
-                placeholder="CR/BEL/0048"
-                error={errors.invoiceNumber}
+                label="Invoice No. (on finalize)"
+                value={numberPreview}
+                placeholder="Given on finalize"
+                editable={false}
               />
             </View>
             <View style={styles.col}>
