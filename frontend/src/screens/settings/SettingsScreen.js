@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
 import { AppInput } from '../../components/common/AppInput';
+import { StateMessage } from '../../components/common/StateMessage';
 import { SelectModalField } from '../../components/forms/SelectModalField';
 import { useApp } from '../../hooks/useApp';
 import { changePassword } from '../../services/auth/authService';
@@ -26,9 +27,11 @@ const TAX_MODES = [
 export function SettingsScreen() {
   const { settings, saveSettings, refreshSettings, user, logout } = useApp();
 
-  // The invoice counter moves on every finalize, so load fresh values when opened.
+  // The invoice counter moves on every finalize, so load fresh values before showing the form
+  // (showing it earlier would let the reload overwrite what the user is typing).
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    refreshSettings();
+    refreshSettings().finally(() => setReady(true));
   }, [refreshSettings]);
 
   const [company, setCompany] = useState(settings.company);
@@ -117,6 +120,14 @@ export function SettingsScreen() {
       setChangingPwd(false);
     }
   };
+
+  if (!ready) {
+    return (
+      <View style={[styles.flex, styles.content]}>
+        <StateMessage type="loading" title="Loading settings..." />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
