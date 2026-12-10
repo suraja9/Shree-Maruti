@@ -9,10 +9,6 @@ export const INITIAL_SETTINGS = {
   company: { ...DEFAULT_COMPANY_SETTINGS },
   bank: { ...DEFAULT_BANK_SETTINGS },
   invoice: { ...DEFAULT_INVOICE_SETTINGS },
-  apiConfig: {
-    baseUrl: process.env.EXPO_PUBLIC_API_URL || '',
-    useMockMode: true,
-  },
 };
 
 export const INITIAL_CUSTOMERS = [

@@ -37,7 +37,7 @@ const CHART_TABS = [
 
 export function DashboardScreen({ navigation }) {
   const insets = useSafeAreaInsets();
-  const { dataVersion, settings, user } = useApp();
+  const { dataVersion, settings, user, isOwner } = useApp();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -89,7 +89,8 @@ export function DashboardScreen({ navigation }) {
   const businessName = settings?.company?.businessName || 'SHREE MARUTI';
   const place = placeFromAddress(settings?.company?.address);
   // Indian bank account numbers are 9 to 18 digits.
-  const needsBankSetup = !/^\d{9,18}$/.test(String(settings?.bank?.accountNumber || '').replace(/\s/g, ''));
+  // Only the owner can change Settings, so only the owner is asked to.
+  const needsBankSetup = isOwner && !/^\d{9,18}$/.test(String(settings?.bank?.accountNumber || '').replace(/\s/g, ''));
 
   return (
     <View style={styles.screen}>

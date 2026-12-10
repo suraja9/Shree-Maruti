@@ -3,7 +3,8 @@
 const SRC = new URL('../src/', import.meta.url).href;
 
 const STUBS = {
-  'react-native': 'export const Platform = { OS: "android" };',
+  'react-native': 'export const Platform = { OS: "android" }; export const AppState = { addEventListener() {} };',
+  'react-native-url-polyfill/auto': '',
   'expo-print':
     'export const printAsync = async () => {}; export const printToFileAsync = async (o) => { globalThis.lastHtml = o.html; return { uri: "" }; };',
   'expo-sharing': 'export const isAvailableAsync = async () => false; export const shareAsync = async () => {};',
@@ -25,12 +26,13 @@ const STUBS = {
     'export const SecurityLevel = { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 }; export const getEnrolledLevelAsync = async () => globalThis.phoneLockLevel ?? 1; export const authenticateAsync = async () => ({ success: globalThis.phoneLockPasses ?? true });',
   'expo-secure-store':
     'const s = new Map(); export const setItemAsync = async (k, v) => s.set(k, v); export const getItemAsync = async (k) => s.get(k) ?? null; export const deleteItemAsync = async (k) => s.delete(k);',
-  // The response error handler is kept in globalThis.axiosOnError so tests can feed it replies.
-  axios:
-    'export default { create: () => ({ interceptors: { request: { use() {} }, response: { use(ok, fail) { globalThis.axiosOnError = fail; } } } }) };',
 };
 
 export async function resolve(specifier, context, next) {
+  // Supabase is replaced by a stand-in that runs backend/schema.sql on a real Postgres engine.
+  if (specifier === '@supabase/supabase-js') {
+    return { url: new URL('./fakeSupabase.mjs', import.meta.url).href, shortCircuit: true };
+  }
   if (specifier in STUBS) {
     return { url: 'data:text/javascript,' + encodeURIComponent(STUBS[specifier]), shortCircuit: true };
   }

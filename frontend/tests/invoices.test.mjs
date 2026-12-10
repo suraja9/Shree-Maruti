@@ -10,8 +10,6 @@ const load = (path) => import(new URL(`../src/${path}`, import.meta.url).href);
 const svc = await load('services/invoice/invoiceService.js');
 const { mockStore, computeDashboardSummary } = await load('services/mock/mockStore.js');
 const settingsSvc = await load('services/settings/settingsService.js');
-const auth = await load('services/auth/authService.js');
-const api = await load('services/api/apiClient.js');
 const { buildInvoicePdfHtml } = await load('utils/invoiceHtml.js');
 
 const base = {
@@ -59,13 +57,6 @@ test('only drafts can be deleted', async () => {
   assert.equal(mockStore.invoices.some((i) => i.id === draft.id), false);
   const fin = mockStore.invoices.find((i) => i.status === 'FINALIZED');
   await assert.rejects(svc.deleteInvoice(fin.id), /Only drafts/);
-});
-
-test('login keeps the token in memory even without "Keep me signed in"', async () => {
-  await auth.login({ identifier: 'billing', password: 'abcd', rememberMe: false });
-  assert.ok(api.getAuthToken());
-  await auth.logout();
-  assert.equal(api.getAuthToken(), null);
 });
 
 test('the PDF title says what the invoice is', () => {

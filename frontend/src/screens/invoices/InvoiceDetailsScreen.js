@@ -21,7 +21,7 @@ import { formatDateDDMMYYYY } from '../../utils/date';
 
 export function InvoiceDetailsScreen({ route, navigation }) {
   const { invoiceId } = route.params;
-  const { settings, dataVersion, bumpDataVersion } = useApp();
+  const { settings, dataVersion, bumpDataVersion, isOwner } = useApp();
   const toast = useToast();
 
   const [invoice, setInvoice] = useState(null);
@@ -201,7 +201,7 @@ export function InvoiceDetailsScreen({ route, navigation }) {
   const danger =
     invoice.status === 'DRAFT'
       ? { title: 'Delete Draft', icon: 'trash-can-outline', onPress: confirmDeleteDraft }
-      : issued
+      : issued && isOwner // only the owner cancels (the database refuses staff too)
         ? { title: 'Cancel Invoice', icon: 'close-circle-outline', onPress: confirmCancel }
         : null;
 

@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { configureApiConnection, setUnauthorizedHandler } from '../services/api/apiClient';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { supabase } from '../services/api/supabase';
 import * as authService from '../services/auth/authService';
 import { INITIAL_SETTINGS } from '../services/mock/mockData';
 import { loadLocalData } from '../services/mock/mockStore';
@@ -13,33 +13,40 @@ export function AppProvider({ children }) {
   const [sessionNotice, setSessionNotice] = useState('');
   const [settings, setSettings] = useState(INITIAL_SETTINGS);
   const [dataVersion, setDataVersion] = useState(0);
+  const userRef = useRef(null);
+  const signingOut = useRef(false);
+  userRef.current = user;
 
   const bumpDataVersion = useCallback(() => {
     setDataVersion((v) => v + 1);
   }, []);
 
   const handleLogout = useCallback(async (notice = '') => {
-    await authService.logout();
+    signingOut.current = true;
+    try {
+      await authService.logout();
+    } finally {
+      signingOut.current = false;
+    }
     setUser(null);
     setSessionNotice(notice);
   }, []);
 
+  // Supabase ended the session (the account was removed or its password changed elsewhere).
   useEffect(() => {
-    setUnauthorizedHandler(() => {
-      handleLogout('Your session expired. Please sign in again.');
+    if (!supabase) return undefined;
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' && userRef.current && !signingOut.current) {
+        handleLogout('Your session expired. Please sign in again.');
+      }
     });
-    return () => setUnauthorizedHandler(null);
+    return () => data.subscription.unsubscribe();
   }, [handleLogout]);
 
   const loadSettings = useCallback(async () => {
     try {
       const loaded = await settingsService.getSettings();
-      if (loaded) {
-        setSettings(loaded);
-        if (loaded.apiConfig) {
-          configureApiConnection(loaded.apiConfig);
-        }
-      }
+      if (loaded) setSettings(loaded);
     } catch {
       // Keep defaults if settings fetch fails on startup
     }
@@ -49,7 +56,7 @@ export function AppProvider({ children }) {
     let mounted = true;
     (async () => {
       try {
-        loadLocalData();
+        if (!supabase) loadLocalData();
         const session = await authService.restoreSession();
         if (mounted && session?.user) {
           setUser(session.user);
@@ -86,6 +93,8 @@ export function AppProvider({ children }) {
       value={{
         user,
         isAuthenticated: Boolean(user),
+        // Only the owner changes settings and cancels invoices (the database enforces it too).
+        isOwner: user?.role === 'owner',
         bootstrapping,
         sessionNotice,
         clearSessionNotice: () => setSessionNotice(''),

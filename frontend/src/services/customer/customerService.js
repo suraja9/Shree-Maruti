@@ -1,27 +1,19 @@
-import { API_ENDPOINTS } from '../../constants/endpoints';
-import { apiClient, getApiConnectionState } from '../api/apiClient';
+import { customerFromRow, customerToRow } from '../api/rows';
+import { fetchAll, must, supabase } from '../api/supabase';
 import { mockStore, saveLocalData } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export async function listCustomers({ includeInactive = true } = {}) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.get(API_ENDPOINTS.CUSTOMERS, {
-      params: { includeInactive },
-    });
-    return response.data?.customers || response.data || [];
-  }
-
-  await sleep(180);
-  return mockStore.customers.filter((c) => includeInactive || c.isActive);
+  const all = supabase
+    ? (await fetchAll('customers', 'created_at')).map(customerFromRow)
+    : (await sleep(180), mockStore.customers);
+  return all.filter((c) => includeInactive || c.isActive);
 }
 
 export async function createCustomer(payload) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.post(API_ENDPOINTS.CUSTOMERS, payload);
-    return response.data?.customer || response.data;
+  if (supabase) {
+    return customerFromRow(must(await supabase.from('customers').insert(customerToRow(payload)).select().single()));
   }
 
   await sleep(220);
@@ -37,10 +29,10 @@ export async function createCustomer(payload) {
 }
 
 export async function updateCustomer(id, payload) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.put(`${API_ENDPOINTS.CUSTOMERS}/${id}`, payload);
-    return response.data?.customer || response.data;
+  if (supabase) {
+    const rows = must(await supabase.from('customers').update(customerToRow(payload)).eq('id', id).select());
+    if (!rows.length) throw new Error('Customer not found.');
+    return customerFromRow(rows[0]);
   }
 
   await sleep(200);

@@ -6,7 +6,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -16,12 +15,14 @@ import { AppInput } from '../../components/common/AppInput';
 import { StateMessage } from '../../components/common/StateMessage';
 import { SelectModalField } from '../../components/forms/SelectModalField';
 import { useApp } from '../../hooks/useApp';
-import { getApiConnectionState } from '../../services/api/apiClient';
+import { supabase } from '../../services/api/supabase';
 import { changePassword } from '../../services/auth/authService';
 import { confirmWithPhoneLock } from '../../services/auth/phoneLock';
 import { shareBackup } from '../../services/settings/settingsService';
 import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { isValidGstin, isValidIfsc, placeFromAddress } from '../../utils/validators';
+
+const ROLE_LABELS = { owner: 'Owner', staff: 'Staff' };
 
 const TAX_MODES = [
   { label: 'CGST + SGST (Intra-State)', value: 'CGST_SGST' },
@@ -29,7 +30,7 @@ const TAX_MODES = [
 ];
 
 export function SettingsScreen() {
-  const { settings, saveSettings, refreshSettings, user, logout } = useApp();
+  const { settings, saveSettings, refreshSettings, user, logout, isOwner } = useApp();
   const toast = useToast();
 
   // The invoice counter moves on every finalize, so load fresh values before showing the form
@@ -42,12 +43,8 @@ export function SettingsScreen() {
   const [company, setCompany] = useState(settings.company);
   const [bank, setBank] = useState(settings.bank);
   const [invoiceCfg, setInvoiceCfg] = useState(settings.invoice);
-  const [apiBaseUrl, setApiBaseUrl] = useState(settings.apiConfig?.baseUrl || '');
-  const [useMockMode, setUseMockMode] = useState(
-    settings.apiConfig?.useMockMode ?? true
-  );
   const [saving, setSaving] = useState(false);
-  const offline = getApiConnectionState().useMockMode; // no server: data lives on this phone
+  const offline = !supabase; // no Supabase: data lives on this phone
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -57,8 +54,6 @@ export function SettingsScreen() {
     setCompany(settings.company);
     setBank(settings.bank);
     setInvoiceCfg(settings.invoice);
-    setApiBaseUrl(settings.apiConfig?.baseUrl || '');
-    setUseMockMode(settings.apiConfig?.useMockMode ?? true);
   }, [settings]);
 
   const handleSaveSettings = async () => {
@@ -70,14 +65,6 @@ export function SettingsScreen() {
       Alert.alert('Invalid IFSC', 'Please enter a valid 11-character IFSC code.');
       return;
     }
-    if (!useMockMode && !apiBaseUrl.trim()) {
-      Alert.alert(
-        'Backend URL Required',
-        'Provide your Hostinger backend URL or enable Mock Preview Mode.'
-      );
-      return;
-    }
-
     // Send the counter only if the user changed it, so saving never moves it back.
     const { nextSequence, ...invoiceRest } = invoiceCfg;
     const sequenceChanged = String(nextSequence) !== String(settings.invoice?.nextSequence);
@@ -111,10 +98,6 @@ export function SettingsScreen() {
           defaultCgstRate: Number(invoiceCfg.defaultCgstRate) || 0,
           defaultSgstRate: Number(invoiceCfg.defaultSgstRate) || 0,
           defaultIgstRate: Number(invoiceCfg.defaultIgstRate) || 0,
-        },
-        apiConfig: {
-          baseUrl: apiBaseUrl.trim().replace(/\/+$/, ''),
-          useMockMode,
         },
       });
       toast('Settings saved');
@@ -184,7 +167,7 @@ export function SettingsScreen() {
               <Text style={styles.profileName}>{user?.name || 'User'}</Text>
               <Text style={styles.profileMeta}>{user?.email}</Text>
               <Text style={styles.profileMeta}>
-                {[user?.role, placeFromAddress(settings?.company?.address)].filter(Boolean).join(' • ')}
+                {[ROLE_LABELS[user?.role], placeFromAddress(settings?.company?.address)].filter(Boolean).join(' • ')}
               </Text>
             </View>
           </View>
@@ -234,6 +217,15 @@ export function SettingsScreen() {
           </View>
         </View>
 
+        {!isOwner ? (
+          <View style={[styles.card, shadows.card]}>
+            <Text style={styles.cardTitle}>Business Settings</Text>
+            <Text style={styles.hint}>
+              Only the owner can change the company, bank and invoice settings.
+            </Text>
+          </View>
+        ) : (
+        <>
         {/* COMPANY INFORMATION */}
         <View style={[styles.card, shadows.card]}>
           <Text style={styles.cardTitle}>Company Information</Text>
@@ -399,14 +391,13 @@ export function SettingsScreen() {
           />
         </View>
 
-        {/* DATA KEPT ON THIS PHONE (no backend) */}
-        {offline && (
-          <View style={[styles.card, shadows.card]}>
+        {/* BACKUP: Supabase's free plan keeps none either */}
+        <View style={[styles.card, shadows.card]}>
             <Text style={styles.cardTitle}>Data & Backup</Text>
             <Text style={styles.hint}>
-              Invoices, customers and settings are saved on this phone only. If the phone is lost
-              or the app is uninstalled, they are gone. Back up often and keep the file somewhere
-              safe, such as email or Google Drive.
+              {offline
+                ? 'Invoices, customers and settings are saved on this phone only. If the phone is lost or the app is uninstalled, they are gone. Back up often and keep the file somewhere safe, such as email or Google Drive.'
+                : 'Invoices, customers and settings are kept online and shared with your staff. The free Supabase plan keeps no backups, so back up every week and keep the file somewhere safe, such as email or Google Drive.'}
             </Text>
             <AppButton
               title="Back Up Data"
@@ -415,32 +406,7 @@ export function SettingsScreen() {
               onPress={handleBackup}
               loading={backingUp}
             />
-          </View>
-        )}
-
-        {/* HOSTINGER BACKEND CONFIG: developers only; real builds get the server from their build settings */}
-        {__DEV__ && (
-        <View style={[styles.card, shadows.card]}>
-          <Text style={styles.cardTitle}>Backend API Configuration (Hostinger)</Text>
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Use Local Mock Mode</Text>
-            <Switch
-              value={useMockMode}
-              onValueChange={setUseMockMode}
-              trackColor={{ false: colors.borderStrong, true: '#93B4E8' }}
-              thumbColor={useMockMode ? colors.primary : '#F1F5F9'}
-            />
-          </View>
-          <AppInput
-            label="Backend Base URL"
-            value={apiBaseUrl}
-            onChangeText={setApiBaseUrl}
-            placeholder="https://api.yourdomain.com"
-            autoCapitalize="none"
-            keyboardType="url"
-          />
         </View>
-        )}
 
         <AppButton
           title="Save All Settings"
@@ -448,6 +414,8 @@ export function SettingsScreen() {
           onPress={handleSaveSettings}
           loading={saving}
         />
+        </>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -521,16 +489,5 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     color: colors.secondaryText,
     marginBottom: spacing.md,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  switchLabel: {
-    fontSize: fonts.body,
-    fontWeight: fonts.semibold,
-    color: colors.text,
   },
 });

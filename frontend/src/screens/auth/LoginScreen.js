@@ -16,7 +16,7 @@ import { AppButton } from '../../components/common/AppButton';
 import { AppInput } from '../../components/common/AppInput';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { useApp } from '../../hooks/useApp';
-import { getApiConnectionState } from '../../services/api/apiClient';
+import { supabase } from '../../services/api/supabase';
 import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { Touchable } from '../../components/common/Touchable';
 
@@ -75,13 +75,16 @@ export function LoginScreen() {
     ]).start();
   }, [badgeScale, cardY, contentOpacity, heroTextY]);
 
-  const { useMockMode, baseUrl } = getApiConnectionState();
+  // With Supabase, people sign in with the email and password the owner set up for them.
+  const online = Boolean(supabase);
   const company = settings?.company || {};
 
   const validate = () => {
     const errors = {};
     if (!identifier.trim()) {
-      errors.identifier = 'Email or username is required.';
+      errors.identifier = online ? 'Email is required.' : 'Email or username is required.';
+    } else if (online && !/^\S+@\S+\.\S+$/.test(identifier.trim())) {
+      errors.identifier = 'Enter your full email address.';
     }
     if (!password) {
       errors.password = 'Password is required.';
@@ -181,11 +184,13 @@ export function LoginScreen() {
             <View style={[styles.formCard, shadows.card]}>
               <Text style={styles.formHeading}>Welcome Back</Text>
               <Text style={styles.formSubheading}>
-                Sign in to manage courier invoices, shipments & GST reports
+                {online
+                  ? 'Sign in with the email and password the owner gave you'
+                  : 'Sign in to manage courier invoices, shipments & GST reports'}
               </Text>
 
               <AppInput
-                label="Email or Username"
+                label={online ? 'Email' : 'Email or Username'}
                 required
                 leftIcon="account-outline"
                 value={identifier}
@@ -265,13 +270,11 @@ export function LoginScreen() {
               <View
                 style={[
                   styles.statusDot,
-                  { backgroundColor: useMockMode ? colors.warning : colors.success },
+                  { backgroundColor: online ? colors.success : colors.warning },
                 ]}
               />
               <Text style={styles.statusText} numberOfLines={1}>
-                {useMockMode
-                  ? 'Offline • Data saved on this phone'
-                  : `Server: ${baseUrl}`}
+                {online ? 'Online • Shared with your team' : 'Offline • Data saved on this phone'}
               </Text>
             </View>
 

@@ -1,11 +1,9 @@
-// The Supabase database (backend/schema.sql) on a real Postgres engine (PGlite), with the few
-// Supabase pieces it relies on (auth.users, auth.uid(), the anon/authenticated roles) stood in.
+// The Supabase database (backend/schema.sql) on a real Postgres engine (PGlite).
 // Each request runs the way Supabase runs it: as the signed-in person, under row-level security.
-import { PGlite } from '@electric-sql/pglite';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { register } from 'node:module';
 import test from 'node:test';
+import { addUser, runAs, startDatabase } from './fakeSupabase.mjs';
 
 register('./stubs.mjs', import.meta.url);
 const load = (path) => import(new URL(`../src/${path}`, import.meta.url).href);
@@ -13,39 +11,12 @@ const { calculateInvoiceTotals } = await load('utils/money.js');
 const { INITIAL_CUSTOMERS, INITIAL_INVOICES } = await load('services/mock/mockData.js');
 const rows = await load('services/api/rows.js');
 
-const db = new PGlite();
-await db.exec(`
-  create role anon nologin;
-  create role authenticated nologin;
-  create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb default '{}');
-  create function auth.uid() returns uuid language sql stable as
-    $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
-  grant usage on schema auth to anon, authenticated;
-  -- Supabase grants both roles everything in public by default; the schema must take it back.
-  alter default privileges in schema public grant all on tables to anon, authenticated;
-  alter default privileges in schema public grant all on functions to anon, authenticated;
-  alter default privileges in schema public grant all on sequences to anon, authenticated;
-`);
-await db.exec(readFileSync(new URL('../../backend/schema.sql', import.meta.url), 'utf8'));
-
-const addUser = async (email) =>
-  (await db.query('insert into auth.users (email) values ($1) returning id', [email])).rows[0].id;
-const owner = await addUser('owner@shreemaruti.example'); // the first account is the owner
-const staff = await addUser('staff@shreemaruti.example');
-const leaver = await addUser('leaver@shreemaruti.example');
+const db = await startDatabase();
+const owner = await addUser(db, 'owner@shreemaruti.example'); // the first account is the owner
+const staff = await addUser(db, 'staff@shreemaruti.example');
+const leaver = await addUser(db, 'leaver@shreemaruti.example');
 const ANON = null;
-
-// One request, as Supabase runs it. Rows come back as JSON, the way the app receives them.
-async function as(user, sql, params = []) {
-  return db.transaction(async (tx) => {
-    await tx.exec(`set local role ${user ? 'authenticated' : 'anon'}`);
-    await tx.query(`select set_config('request.jwt.claims', $1, true)`, [
-      JSON.stringify(user ? { sub: user, role: 'authenticated' } : { role: 'anon' }),
-    ]);
-    return (await tx.query(sql, params)).rows.map((r) => r.row ?? r);
-  });
-}
+const as = (user, sql, params) => runAs(db, user, sql, params);
 const param = (v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
 const insert = async (user, table, row) => {
   const keys = Object.keys(row);

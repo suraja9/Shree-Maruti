@@ -110,8 +110,9 @@ export function rebuildInvoiceWithTotals(payload) {
 // Only finalized and sent invoices are issued; drafts and cancelled ones are not revenue or GST owed.
 export const isIssued = (inv) => inv.status === 'FINALIZED' || inv.status === 'SENT';
 
-export function computeDashboardSummary() {
-  const activeInvoices = mockStore.invoices.filter(isIssued);
+// From the invoices and customers given: Supabase's, or the ones kept on this phone.
+export function computeDashboardSummary(invoices = mockStore.invoices, customers = mockStore.customers) {
+  const activeInvoices = invoices.filter(isIssued);
   const totalInvoicedPaise = activeInvoices.reduce(
     (sum, inv) => sum + (inv.grandTotalPaise ?? toPaise(inv.grandTotal)),
     0
@@ -180,7 +181,7 @@ export function computeDashboardSummary() {
       revenue: fromPaise(c.revenuePaise),
     }));
 
-  const recentInvoices = [...mockStore.invoices]
+  const recentInvoices = [...invoices]
     .sort((a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate))
     .slice(0, 5);
 
@@ -191,7 +192,7 @@ export function computeDashboardSummary() {
       totalInvoices: activeInvoices.length,
       outstandingAmount: fromPaise(outstandingPaise),
       unpaidCount: unpaidInvoices.length,
-      totalCustomers: mockStore.customers.filter((c) => c.isActive).length,
+      totalCustomers: customers.filter((c) => c.isActive).length,
       currentMonthLabel: getMonthLabel(currentMonthKey),
     },
     monthlyTrend,

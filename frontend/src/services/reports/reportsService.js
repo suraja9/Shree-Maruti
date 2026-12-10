@@ -2,21 +2,22 @@ import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { API_ENDPOINTS } from '../../constants/endpoints';
 import { SHREE_MARUTI_LOGO_DATA_URI } from '../../constants/logoPdfDataUri';
 import { getFinancialYear, getMonthKey, getMonthLabel, parseDDMMYYYY } from '../../utils/date';
 import { escapeHtml } from '../../utils/invoiceHtml';
 import { formatINR, fromPaise, toPaise } from '../../utils/money';
-import { apiClient, getApiConnectionState } from '../api/apiClient';
-import { computeDashboardSummary, isIssued, mockStore } from '../mock/mockStore';
+import { supabase } from '../api/supabase';
+import { listCustomers } from '../customer/customerService';
+import { listInvoices } from '../invoice/invoiceService';
+import { computeDashboardSummary, isIssued } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Worked out on the phone from all invoices, the same way with or without Supabase.
 export async function getDashboardSummary() {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.get(API_ENDPOINTS.DASHBOARD);
-    return response.data;
+  if (supabase) {
+    const [invoices, customers] = await Promise.all([listInvoices(), listCustomers()]);
+    return computeDashboardSummary(invoices, customers);
   }
 
   await sleep(200);
@@ -24,20 +25,7 @@ export async function getDashboardSummary() {
 }
 
 export async function getReportsData({ fromDate = null, toDate = null } = {}) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const [revRes, taxRes] = await Promise.all([
-      apiClient.get(API_ENDPOINTS.REPORTS_REVENUE, { params: { fromDate, toDate } }),
-      apiClient.get(API_ENDPOINTS.REPORTS_TAX, { params: { fromDate, toDate } }),
-    ]);
-    return {
-      ...revRes.data,
-      taxSummary: taxRes.data,
-    };
-  }
-
-  await sleep(200);
-  const filteredInvoices = mockStore.invoices.filter((inv) => {
+  const filteredInvoices = (await listInvoices()).filter((inv) => {
     if (!isIssued(inv)) return false;
     const d = parseDDMMYYYY(inv.invoiceDate);
     if (fromDate && d < fromDate) return false;
