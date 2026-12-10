@@ -133,7 +133,8 @@ export function InvoiceCountBarChart({ data: allData = [], title = 'Monthly Invo
   const chartW = Math.max(120, width - padL - padR);
   const chartH = height - padT - padB;
   const maxCount = Math.max(...data.map((d) => d.count || 0), 1);
-  const totalCount = data.reduce((sum, d) => sum + (d.count || 0), 0);
+  // All months, not just the 12 drawn, so it matches the invoice totals elsewhere.
+  const totalCount = allData.reduce((sum, d) => sum + (d.count || 0), 0);
 
   return (
     <View
