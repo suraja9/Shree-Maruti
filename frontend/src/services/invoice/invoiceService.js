@@ -51,6 +51,21 @@ export async function listInvoices() {
   );
 }
 
+// Docket numbers that are already on another invoice that is not cancelled.
+// shortcut: reads every invoice; with a real backend, ask the server for these dockets instead.
+export async function findBilledDockets(docketNumbers, excludeInvoiceId) {
+  const clean = (d) => String(d || '').trim().toUpperCase();
+  const wanted = new Set(docketNumbers.map(clean).filter(Boolean));
+  const invoices = await listInvoices();
+  return invoices
+    .filter((inv) => inv.id !== excludeInvoiceId && inv.status !== 'CANCELLED')
+    .flatMap((inv) =>
+      (inv.shipments || [])
+        .filter((s) => wanted.has(clean(s.docketNumber)))
+        .map((s) => ({ docketNumber: clean(s.docketNumber), invoiceNumber: inv.invoiceNumber || 'a draft' }))
+    );
+}
+
 export async function getInvoiceById(id) {
   const { useMockMode } = getApiConnectionState();
   if (!useMockMode) {

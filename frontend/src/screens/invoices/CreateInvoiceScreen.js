@@ -20,6 +20,7 @@ import { useApp } from '../../hooks/useApp';
 import { listCustomers } from '../../services/customer/customerService';
 import {
   createInvoice,
+  findBilledDockets,
   getNextInvoiceNumber,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
@@ -58,6 +59,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
   const companyStateCode = settings?.company?.stateCode || '18';
 
   const [step, setStep] = useState('FORM'); // 'FORM' | 'PREVIEW'
+  const [billedDockets, setBilledDockets] = useState([]);
   const [customers, setCustomers] = useState([]);
   // Shown only: the number is given when the invoice is finalized.
   const [numberPreview, setNumberPreview] = useState('');
@@ -246,10 +248,14 @@ export function CreateInvoiceScreen({ route, navigation }) {
     }
 
     const nextShpErrors = {};
+    const docketRow = {};
     shipments.forEach((s, idx) => {
       const rowErr = {};
+      const docket = String(s.docketNumber || '').trim().toUpperCase();
       if (!String(s.date || '').trim()) rowErr.date = 'Required';
-      if (!String(s.docketNumber || '').trim()) rowErr.docketNumber = 'Required';
+      if (!docket) rowErr.docketNumber = 'Required';
+      else if (docket in docketRow) rowErr.docketNumber = `Same as entry #${docketRow[docket] + 1}`;
+      else docketRow[docket] = idx;
       if (!isPositiveNumber(s.weight)) rowErr.weight = 'Enter weight > 0';
       if (!String(s.destination || '').trim()) rowErr.destination = 'Required';
       if (!s.mode) rowErr.mode = 'Required';
@@ -304,6 +310,11 @@ export function CreateInvoiceScreen({ route, navigation }) {
       return;
     }
     setStep('PREVIEW');
+    // Warn, not block: a docket already on another invoice is usually billed twice by mistake.
+    setBilledDockets([]);
+    findBilledDockets(shipments.map((s) => s.docketNumber), editInvoice?.id)
+      .then(setBilledDockets)
+      .catch(() => {});
   };
 
   const handleSubmitInvoice = async (targetStatus) => {
@@ -351,6 +362,18 @@ export function CreateInvoiceScreen({ route, navigation }) {
             Section D: Invoice Preview — Verify details before saving
           </Text>
         </View>
+
+        {billedDockets.length > 0 ? (
+          <View style={styles.billedWarning}>
+            <MaterialCommunityIcons name="alert-outline" size={18} color={colors.warning} />
+            <Text style={styles.billedWarningText}>
+              Already billed:{' '}
+              {billedDockets.map((d) => `${d.docketNumber} on ${d.invoiceNumber}`).join(', ')}.
+              Go back and remove {billedDockets.length > 1 ? 'them' : 'it'} unless you mean to bill
+              again.
+            </Text>
+          </View>
+        ) : null}
 
         <InvoicePreviewDocument invoice={previewInvoice} settings={settings} />
 
@@ -729,5 +752,20 @@ const styles = StyleSheet.create({
   },
   previewActions: {
     gap: spacing.sm,
+  },
+  billedWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.warningSoft,
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  billedWarningText: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.warning,
   },
 });

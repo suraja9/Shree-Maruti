@@ -74,3 +74,13 @@ test('the PDF title says what the invoice is', () => {
   assert.match(html('CANCELLED', 'CR/BEL/0048'), /CANCELLED - NOT VALID/);
   assert.match(html('FINALIZED', 'CR/BEL/0048'), /class="banner">TAX INVOICE</);
 });
+
+test('a docket already on another invoice is found, unless that invoice is cancelled', async () => {
+  const inv = await svc.createInvoice({ ...base, status: 'FINALIZED', shipments: [{ amount: '100', docketNumber: 'DUP-1' }] });
+  assert.deepEqual(await svc.findBilledDockets([' dup-1 ', 'NEW-9']), [
+    { docketNumber: 'DUP-1', invoiceNumber: inv.invoiceNumber },
+  ]);
+  assert.deepEqual(await svc.findBilledDockets(['DUP-1'], inv.id), [], 'its own invoice does not count');
+  await svc.updateInvoice(inv.id, { status: 'CANCELLED', allowStatusTransitionOnly: true });
+  assert.deepEqual(await svc.findBilledDockets(['DUP-1']), []);
+});
