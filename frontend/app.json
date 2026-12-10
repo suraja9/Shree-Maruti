@@ -25,7 +25,11 @@
       "expo-secure-store",
       "expo-sharing",
       "@react-native-community/datetimepicker",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-local-authentication",
+        { "faceIDPermission": "Allow $(PRODUCT_NAME) to use Face ID to unlock your invoices." }
+      ]
     ],
     "extra": {
       "eas": {

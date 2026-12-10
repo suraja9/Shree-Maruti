@@ -20,6 +20,9 @@ const STUBS = {
       delete() { disk.delete(this.name); }
     }
     export const Paths = { document: 'doc', cache: 'cache' };`,
+  // Tests set globalThis.phoneLockLevel (0 = no screen lock) and globalThis.phoneLockPasses.
+  'expo-local-authentication':
+    'export const SecurityLevel = { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 }; export const getEnrolledLevelAsync = async () => globalThis.phoneLockLevel ?? 1; export const authenticateAsync = async () => ({ success: globalThis.phoneLockPasses ?? true });',
   'expo-secure-store':
     'const s = new Map(); export const setItemAsync = async (k, v) => s.set(k, v); export const getItemAsync = async (k) => s.get(k) ?? null; export const deleteItemAsync = async (k) => s.delete(k);',
   axios: 'export default { create: () => ({ interceptors: { request: { use() {} }, response: { use() {} } } }) };',
