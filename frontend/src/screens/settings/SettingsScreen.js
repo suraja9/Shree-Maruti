@@ -391,7 +391,8 @@ export function SettingsScreen() {
           </View>
         )}
 
-        {/* HOSTINGER BACKEND CONFIG */}
+        {/* HOSTINGER BACKEND CONFIG: developers only; real builds get the server from their build settings */}
+        {__DEV__ && (
         <View style={[styles.card, shadows.card]}>
           <Text style={styles.cardTitle}>Backend API Configuration (Hostinger)</Text>
           <View style={styles.switchRow}>
@@ -412,6 +413,7 @@ export function SettingsScreen() {
             keyboardType="url"
           />
         </View>
+        )}
 
         <AppButton
           title="Save All Settings"

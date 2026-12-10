@@ -264,7 +264,7 @@ export function LoginScreen() {
               />
               <Text style={styles.statusText} numberOfLines={1}>
                 {useMockMode
-                  ? 'Preview Mode (Local Data) • Configure API in Settings'
+                  ? 'Offline • Data saved on this phone'
                   : `Server: ${baseUrl}`}
               </Text>
             </View>
