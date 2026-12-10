@@ -15,7 +15,7 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
-npm test                    # money, GST and date tests (Node's built-in test runner)
+npm test                    # money, GST, invoice rules, and the Supabase database on PGlite (Node's built-in test runner)
 npx expo export --platform android   # bundles the app: catches import and syntax errors
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
@@ -28,6 +28,7 @@ Run `npm test` and the Android export before declaring any task done.
 - Plain JavaScript, no TypeScript.
 - Navigation uses **React Navigation** (native stack + bottom tabs) in `src/navigation/AppNavigator.js`. Screens live in `src/screens/`. Do not migrate to Expo Router unless asked.
 - Business logic lives in `src/services/` (one file per area) and `src/utils/` (money, dates, invoice PDF HTML).
+- Data goes to Supabase when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set (`src/services/api/supabase.js`), otherwise to one file on the phone (`src/services/mock/mockStore.js`). The database and its rules are `../backend/schema.sql`; change them there and in the on-phone code together.
 
 ## Building with EAS
 

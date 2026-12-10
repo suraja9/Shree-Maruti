@@ -38,7 +38,8 @@
           "imageWidth": 190,
           "backgroundColor": "#173B78"
         }
-      ]
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {
