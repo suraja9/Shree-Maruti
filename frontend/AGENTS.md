@@ -15,19 +15,19 @@ Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
 ```bash
 npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
 npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
+npm test                    # money, GST and date tests (Node's built-in test runner)
+npx expo export --platform android   # bundles the app: catches import and syntax errors
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run `npm test` and the Android export before declaring any task done.
 
-## Navigation & Routing
+## Project layout
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- Plain JavaScript, no TypeScript.
+- Navigation uses **React Navigation** (native stack + bottom tabs) in `src/navigation/AppNavigator.js`. Screens live in `src/screens/`. Do not migrate to Expo Router unless asked.
+- Business logic lives in `src/services/` (one file per area) and `src/utils/` (money, dates, invoice PDF HTML).
 
 ## Building with EAS
 

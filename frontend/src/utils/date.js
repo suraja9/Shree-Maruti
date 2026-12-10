@@ -26,11 +26,6 @@ export function parseDDMMYYYY(str) {
   return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
 }
 
-export function toISODate(dateInput) {
-  const date = parseDDMMYYYY(dateInput);
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-}
-
 export function getMonthKey(dateInput) {
   const date = parseDDMMYYYY(dateInput);
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;

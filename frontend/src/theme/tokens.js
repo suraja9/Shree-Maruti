@@ -34,17 +34,6 @@ export const radii = {
   pill: 999,
 };
 
-export const typography = {
-  h1: { fontSize: 22, fontWeight: '700', color: colors.text },
-  h2: { fontSize: 18, fontWeight: '700', color: colors.text },
-  h3: { fontSize: 15, fontWeight: '700', color: colors.text },
-  body: { fontSize: 14, fontWeight: '400', color: colors.text },
-  bodyStrong: { fontSize: 14, fontWeight: '600', color: colors.text },
-  caption: { fontSize: 12, fontWeight: '400', color: colors.secondaryText },
-  captionStrong: { fontSize: 12, fontWeight: '600', color: colors.secondaryText },
-  micro: { fontSize: 11, fontWeight: '600', color: colors.secondaryText },
-};
-
 export const shadows = {
   card: {
     shadowColor: '#0F172A',

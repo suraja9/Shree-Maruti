@@ -4,28 +4,17 @@ import { mockStore } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function listCustomers({ search = '', includeInactive = true } = {}) {
+export async function listCustomers({ includeInactive = true } = {}) {
   const { useMockMode } = getApiConnectionState();
   if (!useMockMode) {
     const response = await apiClient.get(API_ENDPOINTS.CUSTOMERS, {
-      params: { search, includeInactive },
+      params: { includeInactive },
     });
     return response.data?.customers || response.data || [];
   }
 
   await sleep(180);
-  const query = search.trim().toLowerCase();
-  return mockStore.customers
-    .filter((c) => (includeInactive ? true : c.isActive))
-    .filter((c) => {
-      if (!query) return true;
-      return (
-        c.companyName.toLowerCase().includes(query) ||
-        (c.gstin || '').toLowerCase().includes(query) ||
-        (c.placeOfSupply || '').toLowerCase().includes(query) ||
-        (c.contactPerson || '').toLowerCase().includes(query)
-      );
-    });
+  return mockStore.customers.filter((c) => includeInactive || c.isActive);
 }
 
 export async function createCustomer(payload) {

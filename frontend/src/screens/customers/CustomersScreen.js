@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -31,10 +31,7 @@ export function CustomersScreen({ navigation }) {
     if (!isRefresh) setLoading(true);
     setError('');
     try {
-      const list = await listCustomers({
-        search,
-        includeInactive: showInactive,
-      });
+      const list = await listCustomers();
       setCustomers(list);
     } catch (err) {
       setError(err.message || 'Unable to load customers.');
@@ -42,11 +39,23 @@ export function CustomersScreen({ navigation }) {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [search, showInactive]);
+  }, []);
 
   useEffect(() => {
     loadCustomers();
   }, [loadCustomers, dataVersion]);
+
+  // Filtered on the phone: a request per keystroke could show results for an older search.
+  const visibleCustomers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return customers.filter((c) => {
+      if (!showInactive && !c.isActive) return false;
+      if (!q) return true;
+      return [c.companyName, c.gstin, c.placeOfSupply, c.contactPerson].some((v) =>
+        (v || '').toLowerCase().includes(q)
+      );
+    });
+  }, [customers, search, showInactive]);
 
   const handleToggleActive = async (customer) => {
     try {
@@ -122,7 +131,7 @@ export function CustomersScreen({ navigation }) {
         </View>
       ) : (
         <FlatList
-          data={customers}
+          data={visibleCustomers}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listContent}
           refreshControl={

@@ -3,7 +3,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
 import { API_ENDPOINTS } from '../../constants/endpoints';
-import { getMonthKey, parseDDMMYYYY } from '../../utils/date';
+import { parseDDMMYYYY } from '../../utils/date';
 import { buildInvoicePdfHtml } from '../../utils/invoiceHtml';
 import { apiClient, getApiConnectionState, getAuthToken } from '../api/apiClient';
 import {
@@ -36,45 +36,18 @@ export async function getNextInvoiceNumber() {
   return getNextMockInvoiceNumber();
 }
 
-export async function listInvoices({
-  search = '',
-  status = 'ALL',
-  monthKey = 'ALL',
-  fromDate = null,
-  toDate = null,
-} = {}) {
+// Filtering happens on the Invoices screen.
+export async function listInvoices() {
   const { useMockMode } = getApiConnectionState();
   if (!useMockMode) {
-    const response = await apiClient.get(API_ENDPOINTS.INVOICES, {
-      params: { search, status, monthKey, fromDate, toDate },
-    });
+    const response = await apiClient.get(API_ENDPOINTS.INVOICES);
     return response.data?.invoices || response.data || [];
   }
 
   await sleep(180);
-  const query = search.trim().toLowerCase();
-
-  return [...mockStore.invoices]
-    .filter((inv) => {
-      if (status !== 'ALL' && inv.status !== status) return false;
-      if (monthKey !== 'ALL' && getMonthKey(inv.invoiceDate) !== monthKey) return false;
-      if (fromDate) {
-        const d = parseDDMMYYYY(inv.invoiceDate);
-        if (d < fromDate) return false;
-      }
-      if (toDate) {
-        const d = parseDDMMYYYY(inv.invoiceDate);
-        if (d > toDate) return false;
-      }
-      if (query) {
-        return (
-          inv.invoiceNumber.toLowerCase().includes(query) ||
-          (inv.customerName || '').toLowerCase().includes(query)
-        );
-      }
-      return true;
-    })
-    .sort((a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate));
+  return [...mockStore.invoices].sort(
+    (a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate)
+  );
 }
 
 export async function getInvoiceById(id) {
