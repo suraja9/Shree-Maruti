@@ -72,6 +72,12 @@ export function SettingsScreen() {
     // Send the counter only if the user changed it, so saving never moves it back.
     const { nextSequence, ...invoiceRest } = invoiceCfg;
     const sequenceChanged = String(nextSequence) !== String(settings.invoice?.nextSequence);
+    const sequence = Number(nextSequence);
+    // An empty field would otherwise restart numbering at 0001.
+    if (sequenceChanged && !(Number.isInteger(sequence) && sequence >= 1)) {
+      Alert.alert('Invalid Next Sequence #', 'Enter a whole number of 1 or more.');
+      return;
+    }
 
     setSaving(true);
     try {
@@ -80,7 +86,7 @@ export function SettingsScreen() {
         bank,
         invoice: {
           ...invoiceRest,
-          ...(sequenceChanged && { nextSequence: Number(nextSequence) || 1 }),
+          ...(sequenceChanged && { nextSequence: sequence }),
           defaultCgstRate: Number(invoiceCfg.defaultCgstRate) || 0,
           defaultSgstRate: Number(invoiceCfg.defaultSgstRate) || 0,
           defaultIgstRate: Number(invoiceCfg.defaultIgstRate) || 0,
