@@ -224,7 +224,7 @@ export function ReportsScreen({ navigation }) {
                 yearlyRevenue.map((yr) => (
                   <View key={yr.year} style={styles.gstRow}>
                     <Text style={styles.gstLabel}>
-                      FY / Year {yr.year} ({yr.invoiceCount} invoices)
+                      FY {yr.year} ({yr.invoiceCount} invoices)
                     </Text>
                     <Text style={styles.gstVal}>{formatINR(yr.revenue)}</Text>
                   </View>

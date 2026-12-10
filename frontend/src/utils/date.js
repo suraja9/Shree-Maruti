@@ -36,6 +36,13 @@ export function getMonthKey(dateInput) {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
 }
 
+// Indian financial year runs April to March: 15/02/2027 is in "2026-27".
+export function getFinancialYear(dateInput) {
+  const date = parseDDMMYYYY(dateInput);
+  const start = date.getFullYear() - (date.getMonth() < 3 ? 1 : 0);
+  return `${start}-${String(start + 1).slice(-2)}`;
+}
+
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function getMonthLabel(monthKey) {

@@ -43,8 +43,11 @@ export function rebuildInvoiceWithTotals(payload) {
   };
 }
 
+// Only finalized and sent invoices are issued; drafts and cancelled ones are not revenue or GST owed.
+export const isIssued = (inv) => inv.status === 'FINALIZED' || inv.status === 'SENT';
+
 export function computeDashboardSummary() {
-  const activeInvoices = mockStore.invoices.filter((inv) => inv.status !== 'CANCELLED');
+  const activeInvoices = mockStore.invoices.filter(isIssued);
   const totalInvoicedPaise = activeInvoices.reduce(
     (sum, inv) => sum + (inv.grandTotalPaise ?? toPaise(inv.grandTotal)),
     0

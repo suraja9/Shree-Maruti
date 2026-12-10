@@ -1,7 +1,7 @@
 import { SHREE_MARUTI_LOGO_DATA_URI } from '../constants/logoPdfDataUri';
 import { formatIndianNumber } from './money';
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

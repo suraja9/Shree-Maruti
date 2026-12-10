@@ -4,7 +4,11 @@ import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { formatCompactINR, formatINR } from '../../utils/money';
 
-export function RevenueTrendChart({ data = [], title = 'Monthly Invoiced Revenue' }) {
+// More than 12 months makes the points and labels overlap on a phone screen.
+const MAX_MONTHS = 12;
+
+export function RevenueTrendChart({ data: allData = [], title = 'Monthly Invoiced Revenue' }) {
+  const data = allData.slice(-MAX_MONTHS);
   const [width, setWidth] = useState(300);
   const height = 175;
   const padL = 48;
@@ -118,7 +122,8 @@ export function RevenueTrendChart({ data = [], title = 'Monthly Invoiced Revenue
   );
 }
 
-export function InvoiceCountBarChart({ data = [], title = 'Monthly Invoice Count' }) {
+export function InvoiceCountBarChart({ data: allData = [], title = 'Monthly Invoice Count' }) {
+  const data = allData.slice(-MAX_MONTHS);
   const [width, setWidth] = useState(300);
   const height = 165;
   const padL = 28;
