@@ -16,7 +16,7 @@ import { AppButton } from '../../components/common/AppButton';
 import { AppInput } from '../../components/common/AppInput';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { useApp } from '../../hooks/useApp';
-import { supabase } from '../../services/api/supabase';
+import { signInMode } from '../../services/auth/authService';
 import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { Touchable } from '../../components/common/Touchable';
 
@@ -75,21 +75,21 @@ export function LoginScreen() {
     ]).start();
   }, [badgeScale, cardY, contentOpacity, heroTextY]);
 
-  // With Supabase, people sign in with the email and password the owner set up for them.
-  const online = Boolean(supabase);
+  // Only Supabase can check a password. Without it there is no sign-in form: development builds
+  // offer the demo, release builds explain that the app is not connected.
+  const mode = signInMode();
+  const online = mode === 'online';
   const company = settings?.company || {};
 
   const validate = () => {
     const errors = {};
     if (!identifier.trim()) {
-      errors.identifier = online ? 'Email is required.' : 'Email or username is required.';
-    } else if (online && !/^\S+@\S+\.\S+$/.test(identifier.trim())) {
+      errors.identifier = 'Email is required.';
+    } else if (!/^\S+@\S+\.\S+$/.test(identifier.trim())) {
       errors.identifier = 'Enter your full email address.';
     }
     if (!password) {
       errors.password = 'Password is required.';
-    } else if (password.length < 4) {
-      errors.password = 'Password must be at least 4 characters.';
     }
     setFieldErrors(errors);
     return Object.keys(errors).length === 0;
@@ -98,7 +98,7 @@ export function LoginScreen() {
   const handleLogin = async () => {
     setSubmitError('');
     if (sessionNotice) clearSessionNotice();
-    if (!validate()) return;
+    if (online && !validate()) return;
 
     setLoading(true);
     try {
@@ -182,15 +182,15 @@ export function LoginScreen() {
             ) : null}
 
             <View style={[styles.formCard, shadows.card]}>
+              {online ? (
+              <>
               <Text style={styles.formHeading}>Welcome Back</Text>
               <Text style={styles.formSubheading}>
-                {online
-                  ? 'Sign in with the email and password the owner gave you'
-                  : 'Sign in to manage courier invoices, shipments & GST reports'}
+                Sign in with the email and password the owner gave you
               </Text>
 
               <AppInput
-                label={online ? 'Email' : 'Email or Username'}
+                label="Email"
                 required
                 leftIcon="account-outline"
                 value={identifier}
@@ -264,6 +264,26 @@ export function LoginScreen() {
                 loading={loading}
                 style={styles.loginBtn}
               />
+              </>
+              ) : (
+                <>
+                  <Text style={styles.formHeading}>{mode === 'demo' ? 'Demo Mode' : 'Not Connected'}</Text>
+                  <Text style={styles.formSubheading}>
+                    {mode === 'demo'
+                      ? 'This copy is not connected to Supabase, so there are no accounts and no passwords to check. The demo opens with sample invoices kept on this device. Real sign-in with email and password starts once Supabase is set up.'
+                      : 'This app is not connected to its database yet, so nobody can sign in. Whoever set it up must add the Supabase keys and build it again (see backend/README.md).'}
+                  </Text>
+                  {mode === 'demo' ? (
+                    <AppButton
+                      title="Open Demo"
+                      icon="play-circle-outline"
+                      onPress={handleLogin}
+                      loading={loading}
+                      style={styles.loginBtn}
+                    />
+                  ) : null}
+                </>
+              )}
             </View>
 
             <View style={styles.statusPill}>
@@ -274,7 +294,11 @@ export function LoginScreen() {
                 ]}
               />
               <Text style={styles.statusText} numberOfLines={1}>
-                {online ? 'Online • Shared with your team' : 'Offline • Data saved on this phone'}
+                {online
+                  ? 'Online • Shared with your team'
+                  : mode === 'demo'
+                    ? 'Demo • Sample data, no real accounts'
+                    : 'Not connected'}
               </Text>
             </View>
 

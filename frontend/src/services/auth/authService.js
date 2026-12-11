@@ -30,19 +30,19 @@ async function safeDeleteItem(key) {
 
 const wrongPassword = (error) => /invalid login credentials/i.test(error?.message || '');
 
+// Accounts and passwords live in Supabase. Without it there is nothing to check a password
+// against: development builds then open a demo with sample data, release builds let nobody in.
+const isDevelopmentBuild = () => typeof __DEV__ === 'undefined' || __DEV__;
+export const signInMode = () => (supabase ? 'online' : isDevelopmentBuild() ? 'demo' : 'not-connected');
+const NOT_CONNECTED = 'This app is not connected to its database yet, so nobody can sign in.';
+
 // user: { id, name, email, role: 'owner' | 'staff' }
 export async function login({ identifier, password, rememberMe }) {
-  const cleanIdentifier = String(identifier || '').trim();
-  if (!cleanIdentifier || !password) {
-    throw new Error(supabase ? 'Please enter both email and password.' : 'Please enter both email/username and password.');
-  }
-  if (password.length < 4) {
-    throw new Error('Password must be at least 4 characters.');
-  }
-
   let user;
   if (supabase) {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: cleanIdentifier, password });
+    const email = String(identifier || '').trim();
+    if (!email || !password) throw new Error('Please enter both email and password.');
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw new Error(wrongPassword(error) ? 'Wrong email or password.' : readableError(error));
     // A switched-off account cannot read its own profile.
     const profile = await supabase.from('profiles').select('name, role').eq('id', data.user.id).maybeSingle();
@@ -53,15 +53,11 @@ export async function login({ identifier, password, rememberMe }) {
       );
     }
     user = { id: data.user.id, email: data.user.email, ...profile.data };
+  } else if (signInMode() === 'demo') {
+    await sleep(300);
+    user = { id: 'demo', name: 'Demo', email: 'demo@shreemaruti.example', role: 'owner' };
   } else {
-    // On one phone, whoever unlocks the phone runs the business: they are the owner.
-    await sleep(450);
-    user = {
-      id: 'user-1',
-      name: cleanIdentifier.includes('@') ? cleanIdentifier.split('@')[0] : cleanIdentifier,
-      email: cleanIdentifier.includes('@') ? cleanIdentifier : `${cleanIdentifier}@shreemaruti.example`,
-      role: 'owner',
-    };
+    throw new Error(NOT_CONNECTED);
   }
 
   if (rememberMe) {
@@ -73,6 +69,7 @@ export async function login({ identifier, password, rememberMe }) {
 }
 
 export async function restoreSession() {
+  if (signInMode() === 'not-connected') return null;
   const userJson = await safeGetItem(STORAGE_KEYS.AUTH_USER);
   if (supabase) {
     const { data } = await supabase.auth.getSession();

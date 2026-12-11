@@ -22,10 +22,9 @@ React Native (Expo) Android Invoice Management Application for **Shree Maruti** 
   and settings are kept online and shared by the owner and staff. Everyone signs in with an email and
   password. The database gives invoice numbers and enforces the invoice rules. The free plan keeps no
   backups, so the owner should use **Settings → Back Up Data** every week.
-- **Without Supabase:** everything is saved in one file on the phone (browser storage on web), for one
-  phone only. **Settings → Back Up Data** shares that file. Keep copies somewhere safe, because the data
-  is gone if the phone is lost or the app is uninstalled. Release builds start empty; development builds
-  (`npx expo start`) start with demo data.
+- **Without Supabase** there are no accounts, so nobody can really sign in:
+  - a release build (APK) says "Not Connected" and lets nobody in;
+  - a development build (`npx expo start`) offers **Open Demo**, with sample data saved on that device only.
 
 The app opens only after the phone's screen lock (fingerprint, PIN or pattern), again after 5 minutes
 in the background, and before bank details are changed. The web preview is not locked.

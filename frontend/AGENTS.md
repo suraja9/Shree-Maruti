@@ -28,7 +28,7 @@ Run `npm test` and the Android export before declaring any task done.
 - Plain JavaScript, no TypeScript.
 - Navigation uses **React Navigation** (native stack + bottom tabs) in `src/navigation/AppNavigator.js`. Screens live in `src/screens/`. Do not migrate to Expo Router unless asked.
 - Business logic lives in `src/services/` (one file per area) and `src/utils/` (money, dates, invoice PDF HTML).
-- Data goes to Supabase when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set (`src/services/api/supabase.js`), otherwise to one file on the phone (`src/services/mock/mockStore.js`). The database and its rules are `../backend/schema.sql`; change them there and in the on-phone code together.
+- Data goes to Supabase when `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` are set (`src/services/api/supabase.js`), otherwise to a development-only demo kept in one file on the device (`src/services/mock/mockStore.js`); a release build without the keys lets nobody sign in. The database and its rules are `../backend/schema.sql`; change them there and in the on-phone code together.
 
 ## Building with EAS
 
