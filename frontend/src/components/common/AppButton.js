@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { ActivityIndicator, StyleSheet, Text } from 'react-native';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
+import { LIGHT_RIPPLE, RIPPLE, Touchable } from './Touchable';
 
 const VARIANT_STYLES = {
   primary: {
@@ -44,7 +45,9 @@ export function AppButton({
   const isDisabled = disabled || loading;
 
   return (
-    <Pressable
+    <Touchable
+      // White text means a filled button: a light ripple shows on it, a navy one would not.
+      android_ripple={palette.spinner === colors.surface ? LIGHT_RIPPLE : RIPPLE}
       onPress={onPress}
       disabled={isDisabled}
       style={({ pressed }) => [
@@ -73,7 +76,7 @@ export function AppButton({
           </Text>
         </>
       )}
-    </Pressable>
+    </Touchable>
   );
 }
 
@@ -83,6 +86,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.sm,
+    overflow: 'hidden',
     borderWidth: 1,
     paddingHorizontal: spacing.lg,
     paddingVertical: 12,
@@ -95,11 +99,11 @@ const styles = StyleSheet.create({
     marginRight: 6,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
   },
   labelSmall: {
-    fontSize: 13,
+    fontSize: fonts.small,
   },
   pressed: {
     opacity: 0.85,

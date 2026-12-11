@@ -1,13 +1,20 @@
 import { SHREE_MARUTI_LOGO_DATA_URI } from '../constants/logoPdfDataUri';
 import { formatIndianNumber } from './money';
 
-function escapeHtml(value) {
+export function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+// Only finalized and sent invoices are tax invoices; a draft or cancelled one must not pass for one.
+export function getInvoiceTitle(status) {
+  if (status === 'DRAFT') return 'DRAFT - NOT A TAX INVOICE';
+  if (status === 'CANCELLED') return 'CANCELLED - NOT VALID';
+  return 'TAX INVOICE';
 }
 
 function formatAmountCell(value) {
@@ -310,7 +317,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
 <body>
   <div class="page-wrap">
     <div class="header-box">
-      <div class="banner">TAX INVOICE</div>
+      <div class="banner">${getInvoiceTitle(invoice.status)}</div>
       <div class="company-block">
         <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Shree Maruti" class="company-logo" />
         <div class="company-heading">${escapeHtml(headingLine)}</div>
@@ -334,7 +341,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
         <table class="kv-table">
           <tr>
             <td class="kv-label">Invoice No:</td>
-            <td class="kv-val">${escapeHtml(invoice.invoiceNumber)}</td>
+            <td class="kv-val">${escapeHtml(invoice.invoiceNumber || 'DRAFT')}</td>
           </tr>
           <tr>
             <td class="kv-label">Dated:</td>
@@ -405,7 +412,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
     </div>
 
     <div class="footer-meta">
-      <div class="footer-left">${escapeHtml(businessTitle)} &mdash; Tax Invoice (${escapeHtml(invoice.invoiceNumber)})</div>
+      <div class="footer-left">${escapeHtml(businessTitle)} &mdash; ${getInvoiceTitle(invoice.status)}${invoice.invoiceNumber ? ` (${escapeHtml(invoice.invoiceNumber)})` : ''}</div>
       <div class="footer-right">Page 1 of 1</div>
     </div>
   </div>

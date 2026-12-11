@@ -3,14 +3,14 @@ import { useMemo, useState } from 'react';
 import {
   FlatList,
   Modal,
-  Pressable,
   SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
+import { Touchable } from '../common/Touchable';
 
 export function SelectModalField({
   label,
@@ -54,7 +54,7 @@ export function SelectModalField({
         </Text>
       ) : null}
 
-      <Pressable
+      <Touchable
         onPress={() => !disabled && setVisible(true)}
         style={[
           styles.trigger,
@@ -76,7 +76,7 @@ export function SelectModalField({
           size={20}
           color={colors.secondaryText}
         />
-      </Pressable>
+      </Touchable>
 
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -85,9 +85,9 @@ export function SelectModalField({
           <SafeAreaView style={styles.sheet}>
             <View style={styles.sheetHeader}>
               <Text style={styles.sheetTitle}>{label || 'Select'}</Text>
-              <Pressable onPress={handleClose} style={styles.closeBtn}>
+              <Touchable onPress={handleClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="Close">
                 <MaterialCommunityIcons name="close" size={22} color={colors.text} />
-              </Pressable>
+              </Touchable>
             </View>
 
             {searchable ? (
@@ -117,7 +117,7 @@ export function SelectModalField({
               renderItem={({ item }) => {
                 const isSelected = item.value === value;
                 return (
-                  <Pressable
+                  <Touchable
                     style={[styles.optionRow, isSelected && styles.optionSelected]}
                     onPress={() => {
                       onSelect(item.value, item);
@@ -144,13 +144,13 @@ export function SelectModalField({
                         color={colors.primary}
                       />
                     ) : null}
-                  </Pressable>
+                  </Touchable>
                 );
               }}
             />
 
             {footerActionLabel && onFooterAction ? (
-              <Pressable
+              <Touchable
                 style={styles.footerAction}
                 onPress={() => {
                   handleClose();
@@ -163,7 +163,7 @@ export function SelectModalField({
                   color={colors.primary}
                 />
                 <Text style={styles.footerActionText}>{footerActionLabel}</Text>
-              </Pressable>
+              </Touchable>
             ) : null}
           </SafeAreaView>
         </View>
@@ -177,8 +177,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 6,
   },
@@ -204,7 +204,7 @@ const styles = StyleSheet.create({
   },
   triggerText: {
     flex: 1,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
     marginRight: spacing.sm,
   },
@@ -213,9 +213,9 @@ const styles = StyleSheet.create({
   },
   errorText: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.brandRed,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
   backdrop: {
     flex: 1,
@@ -239,8 +239,8 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   sheetTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   closeBtn: {
@@ -260,7 +260,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     paddingHorizontal: spacing.sm,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   optionRow: {
@@ -280,8 +280,8 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   optionLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
   },
   optionLabelSelected: {
@@ -289,7 +289,7 @@ const styles = StyleSheet.create({
   },
   optionSub: {
     marginTop: 2,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
   },
   emptyText: {
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
   },
   footerActionText: {
     color: colors.primary,
-    fontWeight: '700',
-    fontSize: 14,
+    fontWeight: fonts.bold,
+    fontSize: fonts.body,
   },
 });

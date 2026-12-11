@@ -1,32 +1,37 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useEffect, useMemo, useState } from 'react';
+import { usePreventRemove } from '@react-navigation/native';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  LayoutAnimation,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { AppInput } from '../../components/common/AppInput';
 import { DatePickerField } from '../../components/forms/DatePickerField';
 import { SelectModalField } from '../../components/forms/SelectModalField';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
+import { InvoiceTotalSummary } from '../../components/invoice/InvoiceTotalSummary';
 import { ShipmentCard } from '../../components/invoice/ShipmentCard';
 import { useApp } from '../../hooks/useApp';
 import { listCustomers } from '../../services/customer/customerService';
 import {
   createInvoice,
+  findBilledDockets,
   getNextInvoiceNumber,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { formatDateDDMMYYYY } from '../../utils/date';
 import { calculateInvoiceTotals, formatINR } from '../../utils/money';
-import { isPositiveNumber, isValidGstin } from '../../utils/validators';
+import { isPositiveNumber, isValidGstin, stateFromGstin } from '../../utils/validators';
+import { Touchable } from '../../components/common/Touchable';
 
 const TAX_MODE_OPTIONS = [
   { label: 'Intra-State (CGST + SGST)', value: 'CGST_SGST', subtitle: 'Same state supply' },
@@ -49,6 +54,7 @@ function createEmptyShipment(defaultDate, index) {
 
 export function CreateInvoiceScreen({ route, navigation }) {
   const { settings, bumpDataVersion, dataVersion } = useApp();
+  const toast = useToast();
   const editInvoice = route?.params?.editInvoice || null;
   const duplicateFrom = route?.params?.duplicateFrom || null;
   const isEditingDraft = Boolean(editInvoice && editInvoice.status === 'DRAFT');
@@ -58,10 +64,10 @@ export function CreateInvoiceScreen({ route, navigation }) {
   const companyStateCode = settings?.company?.stateCode || '18';
 
   const [step, setStep] = useState('FORM'); // 'FORM' | 'PREVIEW'
+  const [billedDockets, setBilledDockets] = useState([]);
   const [customers, setCustomers] = useState([]);
-  const [invoiceNumber, setInvoiceNumber] = useState(
-    editInvoice?.invoiceNumber || ''
-  );
+  // Shown only: the number is given when the invoice is finalized.
+  const [numberPreview, setNumberPreview] = useState('');
   const [invoiceDate, setInvoiceDate] = useState(
     editInvoice?.invoiceDate || todayStr
   );
@@ -130,6 +136,36 @@ export function CreateInvoiceScreen({ route, navigation }) {
     return [createEmptyShipment(todayStr, 0)];
   });
 
+  // Leaving with typed work asks first (Android back, header back). After a save it does not.
+  const formKey = JSON.stringify([
+    invoiceDate, customerId, customerName, customerGstin, customerAddress, placeOfSupply,
+    hsnSac, taxMode, cgstRate, sgstRate, igstRate, shipments,
+  ]);
+  const [startKey] = useState(formKey);
+  const [savedId, setSavedId] = useState(null);
+  // On the preview step, back returns to the form instead.
+  usePreventRemove((formKey !== startKey || step === 'PREVIEW') && !savedId, ({ data }) => {
+    if (step === 'PREVIEW') {
+      setStep('FORM');
+      return;
+    }
+    const leave = () => navigation.dispatch(data.action);
+    if (Platform.OS === 'web') {
+      if (window.confirm('Discard this invoice? What you typed will be lost.')) leave();
+      return;
+    }
+    Alert.alert('Discard this invoice?', 'What you typed will be lost.', [
+      { text: 'Keep Editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: leave },
+    ]);
+  });
+  useEffect(() => {
+    if (savedId) navigation.replace('InvoiceDetails', { invoiceId: savedId });
+  }, [savedId, navigation]);
+
+  const scrollRef = useRef(null);
+  const rowY = useRef({});
+
   const [errors, setErrors] = useState({});
   const [shipmentErrors, setShipmentErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -143,15 +179,13 @@ export function CreateInvoiceScreen({ route, navigation }) {
       } catch {
         // handled when user opens customer picker
       }
-      if (!isEditingDraft) {
-        const nextNum = await getNextInvoiceNumber();
-        if (mounted) setInvoiceNumber(nextNum);
-      }
+      const nextNum = await getNextInvoiceNumber();
+      if (mounted) setNumberPreview(nextNum);
     })();
     return () => {
       mounted = false;
     };
-  }, [isEditingDraft, dataVersion]);
+  }, [dataVersion]);
 
   const customerOptions = useMemo(
     () =>
@@ -170,7 +204,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
     setCustomerName(cust.companyName);
     setCustomerGstin(cust.gstin || '');
     setCustomerAddress(cust.billingAddress || '');
-    setPlaceOfSupply(cust.placeOfSupply || '');
+    // A registered customer's place of supply is their GSTIN state, even if a city was saved.
+    setPlaceOfSupply((stateFromGstin(cust.gstin) || cust.placeOfSupply || '').toUpperCase());
 
     // Automatically align tax treatment with customer's state code while keeping it configurable
     const custStateCode =
@@ -193,11 +228,14 @@ export function CreateInvoiceScreen({ route, navigation }) {
     applyCustomerDetails(option?.raw);
   };
 
+  // A new row repeats the date, mode and remarks of the row above: shipments come in batches.
   const handleAddShipment = () => {
-    setShipments((prev) => [
-      ...prev,
-      createEmptyShipment(invoiceDate || todayStr, prev.length),
-    ]);
+    if (!motion.reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setShipments((prev) => {
+      const last = prev[prev.length - 1];
+      const row = createEmptyShipment(last?.date || invoiceDate || todayStr, prev.length);
+      return [...prev, last ? { ...row, mode: last.mode, remarks: last.remarks } : row];
+    });
   };
 
   const handleUpdateShipment = (index, field, value) => {
@@ -216,6 +254,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   const handleRemoveShipment = (index) => {
     if (shipments.length <= 1) return;
+    if (!motion.reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setShipments((prev) =>
       prev
         .filter((_, idx) => idx !== index)
@@ -237,7 +276,6 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   const validateAll = () => {
     const nextErrors = {};
-    if (!invoiceNumber.trim()) nextErrors.invoiceNumber = 'Invoice number is required.';
     if (!invoiceDate.trim()) nextErrors.invoiceDate = 'Invoice date is required.';
     if (!customerName.trim()) nextErrors.customerName = 'Please select or enter a customer.';
     if (!customerAddress.trim()) nextErrors.customerAddress = 'Customer address is required.';
@@ -248,10 +286,14 @@ export function CreateInvoiceScreen({ route, navigation }) {
     }
 
     const nextShpErrors = {};
+    const docketRow = {};
     shipments.forEach((s, idx) => {
       const rowErr = {};
+      const docket = String(s.docketNumber || '').trim().toUpperCase();
       if (!String(s.date || '').trim()) rowErr.date = 'Required';
-      if (!String(s.docketNumber || '').trim()) rowErr.docketNumber = 'Required';
+      if (!docket) rowErr.docketNumber = 'Required';
+      else if (docket in docketRow) rowErr.docketNumber = `Same as entry #${docketRow[docket] + 1}`;
+      else docketRow[docket] = idx;
       if (!isPositiveNumber(s.weight)) rowErr.weight = 'Enter weight > 0';
       if (!String(s.destination || '').trim()) rowErr.destination = 'Required';
       if (!s.mode) rowErr.mode = 'Required';
@@ -265,14 +307,13 @@ export function CreateInvoiceScreen({ route, navigation }) {
     setErrors(nextErrors);
     setShipmentErrors(nextShpErrors);
 
-    return (
-      Object.keys(nextErrors).length === 0 &&
-      Object.keys(nextShpErrors).length === 0
-    );
+    // Where the first problem is, so the form can scroll to it; null when all is fine.
+    if (Object.keys(nextErrors).length > 0) return 'top';
+    const firstRow = Object.keys(nextShpErrors)[0];
+    return firstRow === undefined ? null : Number(firstRow);
   };
 
   const buildPayload = (statusValue) => ({
-    invoiceNumber: invoiceNumber.trim(),
     invoiceDate: invoiceDate.trim(),
     customerId: customerId || null,
     customerName: customerName.trim(),
@@ -299,14 +340,19 @@ export function CreateInvoiceScreen({ route, navigation }) {
   });
 
   const handleGoToPreview = () => {
-    if (!validateAll()) {
-      Alert.alert(
-        'Incomplete Details',
-        'Please fix the highlighted invoice or shipment fields before previewing.'
-      );
+    const problem = validateAll();
+    if (problem !== null) {
+      toast('Fix the fields marked in red', 'warning');
+      const y = problem === 'top' ? 0 : (rowY.current[problem] || 0) - spacing.md;
+      scrollRef.current?.scrollTo({ y: Math.max(0, y), animated: true });
       return;
     }
     setStep('PREVIEW');
+    // Warn, not block: a docket already on another invoice is usually billed twice by mistake.
+    setBilledDockets([]);
+    findBilledDockets(shipments.map((s) => s.docketNumber), editInvoice?.id)
+      .then(setBilledDockets)
+      .catch(() => {});
   };
 
   const handleSubmitInvoice = async (targetStatus) => {
@@ -320,17 +366,12 @@ export function CreateInvoiceScreen({ route, navigation }) {
         saved = await createInvoice(payload);
       }
       bumpDataVersion();
-      Alert.alert(
-        targetStatus === 'DRAFT' ? 'Draft Saved' : 'Invoice Finalized',
-        `Invoice ${saved.invoiceNumber} has been saved.`,
-        [
-          {
-            text: 'View Invoice',
-            onPress: () =>
-              navigation.replace('InvoiceDetails', { invoiceId: saved.id }),
-          },
-        ]
+      toast(
+        targetStatus === 'DRAFT'
+          ? 'Draft saved. It gets a number when you finalize it.'
+          : `Invoice ${saved.invoiceNumber} finalized`
       );
+      setSavedId(saved.id);
     } catch (err) {
       Alert.alert('Save Failed', err.message || 'Could not save invoice.');
     } finally {
@@ -339,7 +380,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
   };
 
   if (step === 'PREVIEW') {
-    const previewInvoice = buildPayload(isEditingDraft ? 'DRAFT' : 'FINALIZED');
+    const previewInvoice = { ...buildPayload('FINALIZED'), invoiceNumber: numberPreview };
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={styles.previewBanner}>
@@ -353,6 +394,19 @@ export function CreateInvoiceScreen({ route, navigation }) {
           </Text>
         </View>
 
+        {billedDockets.length > 0 ? (
+          <View style={styles.billedWarning}>
+            <MaterialCommunityIcons name="alert-outline" size={18} color={colors.warning} />
+            <Text style={styles.billedWarningText}>
+              Already billed:{' '}
+              {billedDockets.map((d) => `${d.docketNumber} on ${d.invoiceNumber}`).join(', ')}.
+              Go back and remove {billedDockets.length > 1 ? 'them' : 'it'} unless you mean to bill
+              again.
+            </Text>
+          </View>
+        ) : null}
+
+        <InvoiceTotalSummary invoice={previewInvoice} />
         <InvoicePreviewDocument invoice={previewInvoice} settings={settings} />
 
         <View style={styles.previewActions}>
@@ -387,6 +441,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
+        ref={scrollRef}
         style={styles.container}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
@@ -401,12 +456,10 @@ export function CreateInvoiceScreen({ route, navigation }) {
           <View style={styles.twoCol}>
             <View style={styles.col}>
               <AppInput
-                label="Invoice Number"
-                required
-                value={invoiceNumber}
-                onChangeText={setInvoiceNumber}
-                placeholder="CR/BEL/0048"
-                error={errors.invoiceNumber}
+                label="Invoice No. (on finalize)"
+                value={numberPreview}
+                placeholder="Given on finalize"
+                editable={false}
               />
             </View>
             <View style={styles.col}>
@@ -444,7 +497,11 @@ export function CreateInvoiceScreen({ route, navigation }) {
           <AppInput
             label="Customer GSTIN"
             value={customerGstin}
-            onChangeText={(val) => setCustomerGstin(val.toUpperCase())}
+            onChangeText={(val) => {
+              setCustomerGstin(val.toUpperCase());
+              const state = stateFromGstin(val);
+              if (state) setPlaceOfSupply(state.toUpperCase());
+            }}
             placeholder="e.g. 18AAECS2980A1ZI"
             autoCapitalize="characters"
             maxLength={15}
@@ -468,7 +525,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
                 required
                 value={placeOfSupply}
                 onChangeText={(val) => setPlaceOfSupply(val.toUpperCase())}
-                placeholder="GUWAHATI"
+                placeholder="ASSAM (18)"
                 autoCapitalize="characters"
                 error={errors.placeOfSupply}
               />
@@ -514,17 +571,20 @@ export function CreateInvoiceScreen({ route, navigation }) {
             }
             onRemove={() => handleRemoveShipment(idx)}
             canRemove={shipments.length > 1}
+            onLayout={(e) => {
+              rowY.current[idx] = e.nativeEvent.layout.y;
+            }}
           />
         ))}
 
-        <Pressable style={styles.addMoreRowBtn} onPress={handleAddShipment}>
+        <Touchable style={styles.addMoreRowBtn} onPress={handleAddShipment}>
           <MaterialCommunityIcons
             name="plus-circle-outline"
             size={18}
             color={colors.primary}
           />
           <Text style={styles.addMoreText}>Add Another Shipment Entry</Text>
-        </Pressable>
+        </Touchable>
 
         {/* SECTION C: GST CALCULATION */}
         <View style={[styles.sectionCard, shadows.card]}>
@@ -632,14 +692,14 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   sectionBadge: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.brandRed,
     letterSpacing: 0.6,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
     marginTop: 2,
   },
@@ -670,8 +730,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
   },
   addMoreText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   calcBox: {
@@ -690,12 +750,12 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   calcLabel: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
   },
   calcVal: {
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
   },
   calcTotalRow: {
@@ -706,13 +766,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   calcTotalLabel: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.surface,
   },
   calcTotalVal: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.surface,
   },
   previewBanner: {
@@ -726,11 +786,26 @@ const styles = StyleSheet.create({
   },
   previewBannerText: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.primary,
   },
   previewActions: {
     gap: spacing.sm,
+  },
+  billedWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.warningSoft,
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  billedWarningText: {
+    flex: 1,
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
+    color: colors.warning,
   },
 });

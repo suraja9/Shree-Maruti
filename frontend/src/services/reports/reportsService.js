@@ -2,20 +2,22 @@ import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { API_ENDPOINTS } from '../../constants/endpoints';
 import { SHREE_MARUTI_LOGO_DATA_URI } from '../../constants/logoPdfDataUri';
-import { parseDDMMYYYY } from '../../utils/date';
+import { getFinancialYear, getMonthKey, getMonthLabel, parseDDMMYYYY } from '../../utils/date';
+import { escapeHtml } from '../../utils/invoiceHtml';
 import { formatINR, fromPaise, toPaise } from '../../utils/money';
-import { apiClient, getApiConnectionState } from '../api/apiClient';
-import { computeDashboardSummary, mockStore } from '../mock/mockStore';
+import { supabase } from '../api/supabase';
+import { listCustomers } from '../customer/customerService';
+import { listInvoices } from '../invoice/invoiceService';
+import { computeDashboardSummary, isIssued } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Worked out on the phone from all invoices, the same way with or without Supabase.
 export async function getDashboardSummary() {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.get(API_ENDPOINTS.DASHBOARD);
-    return response.data;
+  if (supabase) {
+    const [invoices, customers] = await Promise.all([listInvoices(), listCustomers()]);
+    return computeDashboardSummary(invoices, customers);
   }
 
   await sleep(200);
@@ -23,28 +25,13 @@ export async function getDashboardSummary() {
 }
 
 export async function getReportsData({ fromDate = null, toDate = null } = {}) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const [revRes, taxRes] = await Promise.all([
-      apiClient.get(API_ENDPOINTS.REPORTS_REVENUE, { params: { fromDate, toDate } }),
-      apiClient.get(API_ENDPOINTS.REPORTS_TAX, { params: { fromDate, toDate } }),
-    ]);
-    return {
-      ...revRes.data,
-      taxSummary: taxRes.data,
-    };
-  }
-
-  await sleep(200);
-  const filteredInvoices = mockStore.invoices.filter((inv) => {
-    if (inv.status === 'CANCELLED') return false;
+  const filteredInvoices = (await listInvoices()).filter((inv) => {
+    if (!isIssued(inv)) return false;
     const d = parseDDMMYYYY(inv.invoiceDate);
     if (fromDate && d < fromDate) return false;
     if (toDate && d > toDate) return false;
     return true;
   });
-
-  const fullSummary = computeDashboardSummary();
 
   let taxablePaise = 0;
   let cgstPaise = 0;
@@ -53,6 +40,7 @@ export async function getReportsData({ fromDate = null, toDate = null } = {}) {
   let grandTotalPaise = 0;
   const customerMap = {};
   const yearlyMap = {};
+  const monthlyMap = {};
 
   for (const inv of filteredInvoices) {
     const tP = inv.taxablePaise ?? toPaise(inv.taxableValue);
@@ -74,20 +62,28 @@ export async function getReportsData({ fromDate = null, toDate = null } = {}) {
     customerMap[cust].revenuePaise += gP;
     customerMap[cust].invoiceCount += 1;
 
-    const year = String(parseDDMMYYYY(inv.invoiceDate).getFullYear());
+    const year = getFinancialYear(inv.invoiceDate);
     if (!yearlyMap[year]) {
       yearlyMap[year] = { year, revenuePaise: 0, invoiceCount: 0 };
     }
     yearlyMap[year].revenuePaise += gP;
     yearlyMap[year].invoiceCount += 1;
+
+    const monthKey = getMonthKey(inv.invoiceDate);
+    if (!monthlyMap[monthKey]) {
+      monthlyMap[monthKey] = { monthKey, label: getMonthLabel(monthKey), revenuePaise: 0, count: 0 };
+    }
+    monthlyMap[monthKey].revenuePaise += gP;
+    monthlyMap[monthKey].count += 1;
   }
 
   return {
-    monthlyTrend: fullSummary.monthlyTrend,
-    yearlyRevenue: Object.values(yearlyMap).map((y) => ({
-      ...y,
-      revenue: fromPaise(y.revenuePaise),
-    })),
+    monthlyTrend: Object.values(monthlyMap)
+      .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
+      .map((m) => ({ ...m, revenue: fromPaise(m.revenuePaise) })),
+    yearlyRevenue: Object.values(yearlyMap)
+      .sort((a, b) => a.year.localeCompare(b.year))
+      .map((y) => ({ ...y, revenue: fromPaise(y.revenuePaise) })),
     customerRevenue: Object.values(customerMap)
       .sort((a, b) => b.revenuePaise - a.revenuePaise)
       .map((c) => ({ ...c, revenue: fromPaise(c.revenuePaise) })),
@@ -142,10 +138,10 @@ export async function exportReportPdf(reportData, companyName = 'SHREE MARUTI') 
     .map(
       (inv) => `
       <tr>
-        <td>${inv.invoiceNumber}</td>
-        <td>${inv.invoiceDate}</td>
-        <td>${inv.customerName}</td>
-        <td>${inv.status}</td>
+        <td>${escapeHtml(inv.invoiceNumber)}</td>
+        <td>${escapeHtml(inv.invoiceDate)}</td>
+        <td>${escapeHtml(inv.customerName)}</td>
+        <td>${escapeHtml(inv.status)}</td>
         <td style="text-align:right">${formatINR(inv.taxableValue)}</td>
         <td style="text-align:right">${formatINR(inv.totalTaxAmount)}</td>
         <td style="text-align:right">${formatINR(inv.grandTotal)}</td>
@@ -156,7 +152,7 @@ export async function exportReportPdf(reportData, companyName = 'SHREE MARUTI') 
   const html = `
   <html><body style="font-family: Arial; margin: 24px; color: #1E293B;">
     <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Shree Maruti" style="height:48px; width:auto; display:block; margin-bottom:8px;" />
-    <h2 style="color:#173B78; margin-bottom:4px;">${companyName} — Invoiced Revenue & GST Summary</h2>
+    <h2 style="color:#173B78; margin-bottom:4px;">${escapeHtml(companyName)} — Invoiced Revenue &amp; GST Summary</h2>
     <p style="color:#64748B; font-size:12px;">Note: Figures represent invoiced revenue, not confirmed cash received.</p>
     <p><strong>Invoices:</strong> ${taxSummary.invoiceCount || 0} &nbsp;|&nbsp;
        <strong>Taxable:</strong> ${formatINR(taxSummary.taxableAmount)} &nbsp;|&nbsp;

@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { StyleSheet, Text, View } from 'react-native';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 import { StatusBadge } from '../common/StatusBadge';
+import { Touchable } from '../common/Touchable';
 
 export function InvoiceListItem({
   invoice,
@@ -10,8 +11,9 @@ export function InvoiceListItem({
   showTaxable = false,
   actions,
 }) {
+  const count = invoice.shipmentCount || invoice.shipments?.length || 0;
   return (
-    <Pressable
+    <Touchable
       onPress={onPress}
       style={({ pressed }) => [
         styles.card,
@@ -21,10 +23,13 @@ export function InvoiceListItem({
     >
       <View style={styles.topRow}>
         <View style={styles.leftTop}>
-          <Text style={styles.invoiceNumber}>{invoice.invoiceNumber}</Text>
+          <Text style={styles.invoiceNumber}>{invoice.invoiceNumber || 'Draft'}</Text>
           <Text style={styles.dateText}>{invoice.invoiceDate}</Text>
         </View>
-        <StatusBadge status={invoice.status} />
+        <View style={styles.badges}>
+          {invoice.paidAt ? <StatusBadge status="PAID" /> : null}
+          <StatusBadge status={invoice.status} />
+        </View>
       </View>
 
       <Text style={styles.customerName} numberOfLines={1}>
@@ -39,7 +44,7 @@ export function InvoiceListItem({
             </Text>
           ) : (
             <Text style={styles.taxableText}>
-              {invoice.shipmentCount || invoice.shipments?.length || 0} shipments
+              {count} {count === 1 ? 'shipment' : 'shipments'}
             </Text>
           )}
         </View>
@@ -54,7 +59,7 @@ export function InvoiceListItem({
       </View>
 
       {actions ? <View style={styles.actionsRow}>{actions}</View> : null}
-    </Pressable>
+    </Touchable>
   );
 }
 
@@ -81,18 +86,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  badges: {
+    flexDirection: 'row',
+    gap: 4,
+  },
   invoiceNumber: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   dateText: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
   },
   customerName: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 8,
   },
@@ -102,7 +111,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   taxableText: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
   },
   amountWrap: {
@@ -111,8 +120,8 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   amountText: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   actionsRow: {

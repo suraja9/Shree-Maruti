@@ -1,38 +1,19 @@
-import { API_ENDPOINTS } from '../../constants/endpoints';
-import { apiClient, getApiConnectionState } from '../api/apiClient';
-import { mockStore } from '../mock/mockStore';
+import { customerFromRow, customerToRow } from '../api/rows';
+import { fetchAll, must, supabase } from '../api/supabase';
+import { mockStore, saveLocalData } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function listCustomers({ search = '', includeInactive = true } = {}) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.get(API_ENDPOINTS.CUSTOMERS, {
-      params: { search, includeInactive },
-    });
-    return response.data?.customers || response.data || [];
-  }
-
-  await sleep(180);
-  const query = search.trim().toLowerCase();
-  return mockStore.customers
-    .filter((c) => (includeInactive ? true : c.isActive))
-    .filter((c) => {
-      if (!query) return true;
-      return (
-        c.companyName.toLowerCase().includes(query) ||
-        (c.gstin || '').toLowerCase().includes(query) ||
-        (c.placeOfSupply || '').toLowerCase().includes(query) ||
-        (c.contactPerson || '').toLowerCase().includes(query)
-      );
-    });
+export async function listCustomers({ includeInactive = true } = {}) {
+  const all = supabase
+    ? (await fetchAll('customers', 'created_at')).map(customerFromRow)
+    : (await sleep(180), mockStore.customers);
+  return all.filter((c) => includeInactive || c.isActive);
 }
 
 export async function createCustomer(payload) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.post(API_ENDPOINTS.CUSTOMERS, payload);
-    return response.data?.customer || response.data;
+  if (supabase) {
+    return customerFromRow(must(await supabase.from('customers').insert(customerToRow(payload)).select().single()));
   }
 
   await sleep(220);
@@ -43,14 +24,15 @@ export async function createCustomer(payload) {
     createdAt: new Date().toISOString(),
   };
   mockStore.customers.unshift(created);
+  await saveLocalData();
   return created;
 }
 
 export async function updateCustomer(id, payload) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.put(`${API_ENDPOINTS.CUSTOMERS}/${id}`, payload);
-    return response.data?.customer || response.data;
+  if (supabase) {
+    const rows = must(await supabase.from('customers').update(customerToRow(payload)).eq('id', id).select());
+    if (!rows.length) throw new Error('Customer not found.');
+    return customerFromRow(rows[0]);
   }
 
   await sleep(200);
@@ -64,5 +46,6 @@ export async function updateCustomer(id, payload) {
     updatedAt: new Date().toISOString(),
   };
   mockStore.customers[index] = updated;
+  await saveLocalData();
   return updated;
 }

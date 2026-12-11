@@ -1,12 +1,9 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useIsFocused } from '@react-navigation/native';
-import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
@@ -24,8 +21,11 @@ import { StateMessage } from '../../components/common/StateMessage';
 import { InvoiceListItem } from '../../components/invoice/InvoiceListItem';
 import { useApp } from '../../hooks/useApp';
 import { getDashboardSummary } from '../../services/reports/reportsService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
+import { placeFromAddress } from '../../utils/validators';
+import { DEFAULT_COMPANY_SETTINGS } from '../../constants/branding';
+import { LIGHT_RIPPLE, Touchable } from '../../components/common/Touchable';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
 
@@ -37,9 +37,8 @@ const CHART_TABS = [
 ];
 
 export function DashboardScreen({ navigation }) {
-  const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { dataVersion, settings, user } = useApp();
+  const { dataVersion, settings, user, isOwner } = useApp();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -53,13 +52,13 @@ export function DashboardScreen({ navigation }) {
     Animated.parallel([
       Animated.timing(contentOpacity, {
         toValue: 1,
-        duration: 340,
+        duration: motion.duration,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
       Animated.timing(contentY, {
         toValue: 0,
-        duration: 380,
+        duration: motion.duration,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: USE_NATIVE_DRIVER,
       }),
@@ -89,10 +88,20 @@ export function DashboardScreen({ navigation }) {
   const customerRevenue = data?.customerRevenue || [];
   const recentInvoices = data?.recentInvoices || [];
   const businessName = settings?.company?.businessName || 'SHREE MARUTI';
+  const place = placeFromAddress(settings?.company?.address);
+  // Sample details still in Settings (they print on every invoice). Indian bank account numbers
+  // are 9 to 18 digits. Only the owner can change Settings, so only the owner is asked to.
+  const sampleDetails = isOwner
+    ? [
+        !/^\d{9,18}$/.test(String(settings?.bank?.accountNumber || '').replace(/\s/g, '')) && 'bank account number',
+        settings?.company?.phone === DEFAULT_COMPANY_SETTINGS.phone && 'phone',
+        settings?.company?.email === DEFAULT_COMPANY_SETTINGS.email && 'email',
+      ].filter(Boolean)
+    : [];
+  const sampleList = sampleDetails.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
   return (
     <View style={styles.screen}>
-      <StatusBar style={isFocused ? 'light' : 'dark'} />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         refreshControl={
@@ -117,12 +126,14 @@ export function DashboardScreen({ navigation }) {
                 {businessName}
               </Text>
               <Text style={styles.greetingText} numberOfLines={1}>
-                Welcome, {user?.name || 'Accounts'} • {user?.branch || 'Guwahati'}
+                Welcome, {user?.name || 'Accounts'}
+                {place ? ` • ${place}` : ''}
               </Text>
             </View>
 
-            <Pressable
+            <Touchable
               style={styles.settingsBtn}
+              android_ripple={{ ...LIGHT_RIPPLE, borderless: true, radius: 22 }}
               onPress={() => navigation.navigate('Settings')}
               accessibilityLabel="Open Settings"
             >
@@ -131,11 +142,11 @@ export function DashboardScreen({ navigation }) {
                 size={21}
                 color={colors.surface}
               />
-            </Pressable>
+            </Touchable>
           </View>
 
           {/* FEATURED CREATE INVOICE LAUNCH CARD */}
-          <Pressable
+          <Touchable
             style={({ pressed }) => [
               styles.heroActionCard,
               pressed && styles.heroActionPressed,
@@ -164,7 +175,7 @@ export function DashboardScreen({ navigation }) {
                 color={colors.surface}
               />
             </View>
-          </Pressable>
+          </Touchable>
         </View>
 
         <View style={styles.redAccentStrip} />
@@ -198,8 +209,6 @@ export function DashboardScreen({ navigation }) {
                   value={formatINR(summary.totalInvoicedAmount || 0)}
                   subtitle="Cumulative billed value"
                   icon="currency-inr"
-                  accentColor={colors.primary}
-                  tintColor={colors.primarySoft}
                   style={styles.gridItem}
                 />
                 <SummaryCard
@@ -207,8 +216,6 @@ export function DashboardScreen({ navigation }) {
                   value={formatINR(summary.currentMonthInvoicedRevenue || 0)}
                   subtitle={summary.currentMonthLabel || 'Invoiced this month'}
                   icon="calendar-month-outline"
-                  accentColor={colors.success}
-                  tintColor={colors.successSoft}
                   style={styles.gridItem}
                 />
                 <SummaryCard
@@ -216,8 +223,6 @@ export function DashboardScreen({ navigation }) {
                   value={String(summary.totalInvoices || 0)}
                   subtitle="Active bills issued"
                   icon="file-document-outline"
-                  accentColor={colors.brandRed}
-                  tintColor={colors.brandRedSoft}
                   style={styles.gridItem}
                 />
                 <SummaryCard
@@ -225,11 +230,35 @@ export function DashboardScreen({ navigation }) {
                   value={String(summary.totalCustomers || 0)}
                   subtitle="Active billing accounts"
                   icon="account-group-outline"
-                  accentColor={colors.primary}
-                  tintColor={colors.primarySoft}
                   style={styles.gridItem}
                 />
+                {summary.outstandingAmount != null ? (
+                  <SummaryCard
+                    title="Outstanding (Not Yet Paid)"
+                    value={formatINR(summary.outstandingAmount)}
+                    subtitle={`${summary.unpaidCount || 0} unpaid invoices`}
+                    icon="cash-clock"
+                    // Amber only while money is owed: it should mean "needs attention".
+                    accentColor={summary.outstandingAmount ? colors.warning : colors.primary}
+                    tintColor={summary.outstandingAmount ? colors.warningSoft : colors.primarySoft}
+                    style={styles.gridItemWide}
+                  />
+                ) : null}
               </View>
+
+              {sampleDetails.length ? (
+                <Touchable
+                  style={styles.setupBanner}
+                  onPress={() => navigation.navigate('Settings')}
+                >
+                  <MaterialCommunityIcons name="alert-circle-outline" size={18} color={colors.warning} />
+                  <Text style={styles.setupBannerText}>
+                    Finish setup: enter your real {sampleList} in Settings.{' '}
+                    {sampleDetails.length > 1 ? 'They are' : 'It is'} printed on every invoice.
+                  </Text>
+                  <MaterialCommunityIcons name="chevron-right" size={18} color={colors.warning} />
+                </Touchable>
+              ) : null}
 
               {/* INVOICED REVENUE NOTICE */}
               <View style={styles.disclaimerRow}>
@@ -243,20 +272,9 @@ export function DashboardScreen({ navigation }) {
                 </Text>
               </View>
 
-              {/* QUICK SHORTCUTS */}
+              {/* QUICK SHORTCUTS (new invoice is the big card above and the + tab) */}
               <View style={styles.quickRow}>
-                <Pressable
-                  style={[styles.quickChip, shadows.card]}
-                  onPress={() => navigation.navigate('CreateInvoice')}
-                >
-                  <MaterialCommunityIcons
-                    name="plus-circle-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.quickChipText}>New Invoice</Text>
-                </Pressable>
-                <Pressable
+                <Touchable
                   style={[styles.quickChip, shadows.card]}
                   onPress={() =>
                     navigation.navigate('CustomerForm', { mode: 'create' })
@@ -268,8 +286,8 @@ export function DashboardScreen({ navigation }) {
                     color={colors.primary}
                   />
                   <Text style={styles.quickChipText}>Add Customer</Text>
-                </Pressable>
-                <Pressable
+                </Touchable>
+                <Touchable
                   style={[styles.quickChip, shadows.card]}
                   onPress={() => navigation.navigate('Reports')}
                 >
@@ -279,7 +297,7 @@ export function DashboardScreen({ navigation }) {
                     color={colors.primary}
                   />
                   <Text style={styles.quickChipText}>GST Reports</Text>
-                </Pressable>
+                </Touchable>
               </View>
 
               {/* ANALYTICS SECTION */}
@@ -292,7 +310,7 @@ export function DashboardScreen({ navigation }) {
                 {CHART_TABS.map((tab) => {
                   const active = chartTab === tab.key;
                   return (
-                    <Pressable
+                    <Touchable
                       key={tab.key}
                       onPress={() => setChartTab(tab.key)}
                       style={[
@@ -308,7 +326,7 @@ export function DashboardScreen({ navigation }) {
                       >
                         {tab.label}
                       </Text>
-                    </Pressable>
+                    </Touchable>
                   );
                 })}
               </View>
@@ -344,7 +362,7 @@ export function DashboardScreen({ navigation }) {
                     </Text>
                   </View>
                 </View>
-                <Pressable
+                <Touchable
                   style={styles.viewAllBtn}
                   onPress={() => navigation.navigate('Invoices')}
                 >
@@ -354,7 +372,7 @@ export function DashboardScreen({ navigation }) {
                     size={16}
                     color={colors.primary}
                   />
-                </Pressable>
+                </Touchable>
               </View>
 
               {recentInvoices.length === 0 ? (
@@ -425,16 +443,16 @@ const styles = StyleSheet.create({
     marginRight: spacing.sm,
   },
   brandTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: fonts.heading,
+    fontWeight: fonts.bold,
     color: colors.surface,
     letterSpacing: 0.5,
   },
   greetingText: {
     marginTop: 3,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: '#CBD5E1',
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
   settingsBtn: {
     width: 40,
@@ -474,13 +492,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   heroActionTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   heroActionSub: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.secondaryText,
   },
   heroGoPill: {
@@ -510,6 +528,26 @@ const styles = StyleSheet.create({
     width: '48.5%',
     marginBottom: spacing.sm,
   },
+  gridItemWide: {
+    width: '100%',
+    marginBottom: spacing.sm,
+  },
+  setupBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: colors.warningSoft,
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  setupBannerText: {
+    flex: 1,
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
+    color: colors.warning,
+    lineHeight: 17,
+  },
   disclaimerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -522,7 +560,7 @@ const styles = StyleSheet.create({
   },
   disclaimerText: {
     flex: 1,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.primary,
     lineHeight: 15,
   },
@@ -545,8 +583,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   quickChipText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   sectionHeader: {
@@ -561,13 +599,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   sectionTitle: {
-    fontSize: 16,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   sectionCaption: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: fonts.caption,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
   },
   countBadge: {
@@ -577,8 +615,8 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   countBadgeText: {
-    fontSize: 11,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   chartTabBar: {
@@ -601,8 +639,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
   },
   chartTabText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
   },
   chartTabTextActive: {
@@ -613,8 +651,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   viewAllText: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
 });

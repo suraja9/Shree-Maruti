@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 import { formatCompactINR, formatINR } from '../../utils/money';
 
-export function RevenueTrendChart({ data = [], title = 'Monthly Invoiced Revenue' }) {
+// More than 12 months makes the points and labels overlap on a phone screen.
+const MAX_MONTHS = 12;
+
+export function RevenueTrendChart({ data: allData = [], title = 'Monthly Invoiced Revenue' }) {
+  const data = allData.slice(-MAX_MONTHS);
   const [width, setWidth] = useState(300);
   const height = 175;
   const padL = 48;
@@ -118,7 +122,8 @@ export function RevenueTrendChart({ data = [], title = 'Monthly Invoiced Revenue
   );
 }
 
-export function InvoiceCountBarChart({ data = [], title = 'Monthly Invoice Count' }) {
+export function InvoiceCountBarChart({ data: allData = [], title = 'Monthly Invoice Count' }) {
+  const data = allData.slice(-MAX_MONTHS);
   const [width, setWidth] = useState(300);
   const height = 165;
   const padL = 28;
@@ -128,7 +133,8 @@ export function InvoiceCountBarChart({ data = [], title = 'Monthly Invoice Count
   const chartW = Math.max(120, width - padL - padR);
   const chartH = height - padT - padB;
   const maxCount = Math.max(...data.map((d) => d.count || 0), 1);
-  const totalCount = data.reduce((sum, d) => sum + (d.count || 0), 0);
+  // All months, not just the 12 drawn, so it matches the invoice totals elsewhere.
+  const totalCount = allData.reduce((sum, d) => sum + (d.count || 0), 0);
 
   return (
     <View
@@ -278,8 +284,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   pill: {
@@ -289,12 +295,12 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
   },
   pillText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   empty: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
     paddingVertical: spacing.lg,
     textAlign: 'center',
@@ -317,20 +323,20 @@ const styles = StyleSheet.create({
     marginRight: 7,
   },
   rankText: {
-    fontSize: 10,
-    fontWeight: '700',
+    fontSize: fonts.caption,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   custName: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginRight: spacing.sm,
   },
   custVal: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   track: {

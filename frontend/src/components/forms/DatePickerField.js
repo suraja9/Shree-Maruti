@@ -1,9 +1,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { formatDateDDMMYYYY, parseDDMMYYYY } from '../../utils/date';
+import { Touchable } from '../common/Touchable';
 
 export function DatePickerField({
   label,
@@ -59,7 +60,7 @@ export function DatePickerField({
         </Text>
       ) : null}
 
-      <Pressable
+      <Touchable
         onPress={() => !disabled && setShowPicker(true)}
         style={[
           styles.trigger,
@@ -71,7 +72,7 @@ export function DatePickerField({
           {value || 'DD/MM/YYYY'}
         </Text>
         <MaterialCommunityIcons name="calendar-outline" size={18} color={colors.primary} />
-      </Pressable>
+      </Touchable>
 
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
@@ -92,8 +93,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 6,
   },
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
     borderColor: colors.brandRed,
   },
   valueText: {
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   placeholder: {
@@ -126,13 +127,13 @@ const styles = StyleSheet.create({
   },
   webInput: {
     flex: 1,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   errorText: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.brandRed,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
 });

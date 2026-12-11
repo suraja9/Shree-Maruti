@@ -1,22 +1,25 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { AppButton } from '../../components/common/AppButton';
 import { BrandHeader } from '../../components/common/BrandHeader';
 import { StateMessage } from '../../components/common/StateMessage';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useApp } from '../../hooks/useApp';
 import { listCustomers, updateCustomer } from '../../services/customer/customerService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { listInvoices } from '../../services/invoice/invoiceService';
+import { isIssued } from '../../services/mock/mockStore';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
+import { formatINR, toPaise } from '../../utils/money';
+import { placeFromAddress } from '../../utils/validators';
+import { Touchable } from '../../components/common/Touchable';
 
 export function CustomersScreen({ navigation }) {
   const { dataVersion, bumpDataVersion } = useApp();
@@ -26,27 +29,44 @@ export function CustomersScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [customers, setCustomers] = useState([]);
+  const [owedPaise, setOwedPaise] = useState({}); // customer id -> unpaid total
 
   const loadCustomers = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
     setError('');
     try {
-      const list = await listCustomers({
-        search,
-        includeInactive: showInactive,
-      });
+      const [list, invoices] = await Promise.all([listCustomers(), listInvoices()]);
       setCustomers(list);
+      const owed = {};
+      for (const inv of invoices) {
+        if (isIssued(inv) && !inv.paidAt && inv.customerId) {
+          owed[inv.customerId] = (owed[inv.customerId] || 0) + (inv.grandTotalPaise ?? toPaise(inv.grandTotal));
+        }
+      }
+      setOwedPaise(owed);
     } catch (err) {
       setError(err.message || 'Unable to load customers.');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [search, showInactive]);
+  }, []);
 
   useEffect(() => {
     loadCustomers();
   }, [loadCustomers, dataVersion]);
+
+  // Filtered on the phone: a request per keystroke could show results for an older search.
+  const visibleCustomers = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return customers.filter((c) => {
+      if (!showInactive && !c.isActive) return false;
+      if (!q) return true;
+      return [c.companyName, c.gstin, c.placeOfSupply, c.billingAddress, c.contactPerson].some((v) =>
+        (v || '').toLowerCase().includes(q)
+      );
+    });
+  }, [customers, search, showInactive]);
 
   const handleToggleActive = async (customer) => {
     try {
@@ -58,7 +78,7 @@ export function CustomersScreen({ navigation }) {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={styles.safeArea}>
       <BrandHeader
         title="Customers"
         subtitle="Manage billing accounts & GSTIN profiles"
@@ -76,14 +96,14 @@ export function CustomersScreen({ navigation }) {
             placeholderTextColor={colors.mutedText}
           />
           {search ? (
-            <Pressable onPress={() => setSearch('')}>
+            <Touchable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search">
               <MaterialCommunityIcons name="close-circle" size={18} color={colors.mutedText} />
-            </Pressable>
+            </Touchable>
           ) : null}
         </View>
 
         <View style={styles.filterRow}>
-          <Pressable
+          <Touchable
             style={[styles.filterChip, !showInactive && styles.filterChipActive]}
             onPress={() => setShowInactive((prev) => !prev)}
           >
@@ -95,7 +115,7 @@ export function CustomersScreen({ navigation }) {
             >
               {showInactive ? 'Showing: All' : 'Showing: Active Only'}
             </Text>
-          </Pressable>
+          </Touchable>
 
           <AppButton
             title="Add Customer"
@@ -122,7 +142,7 @@ export function CustomersScreen({ navigation }) {
         </View>
       ) : (
         <FlatList
-          data={customers}
+          data={visibleCustomers}
           keyExtractor={(item) => String(item.id)}
           contentContainerStyle={styles.listContent}
           refreshControl={
@@ -145,7 +165,7 @@ export function CustomersScreen({ navigation }) {
             />
           }
           renderItem={({ item }) => (
-            <Pressable
+            <Touchable
               style={[styles.card, shadows.card]}
               onPress={() =>
                 navigation.navigate('CustomerForm', {
@@ -165,11 +185,15 @@ export function CustomersScreen({ navigation }) {
                 GSTIN: {item.gstin || 'Unregistered'}
               </Text>
               <Text style={styles.metaText}>
-                Location: {item.placeOfSupply} • {item.contactPerson || 'No contact'}
+                {placeFromAddress(item.billingAddress) || item.placeOfSupply} •{' '}
+                {item.contactPerson || 'No contact'}
               </Text>
+              {owedPaise[item.id] ? (
+                <Text style={styles.owedText}>Owes {formatINR(owedPaise[item.id], true)}</Text>
+              ) : null}
 
               <View style={styles.cardActions}>
-                <Pressable
+                <Touchable
                   style={styles.actionPill}
                   onPress={() =>
                     navigation.navigate('CustomerForm', {
@@ -184,9 +208,9 @@ export function CustomersScreen({ navigation }) {
                     color={colors.primary}
                   />
                   <Text style={styles.actionText}>Edit</Text>
-                </Pressable>
+                </Touchable>
 
-                <Pressable
+                <Touchable
                   style={styles.actionPill}
                   onPress={() => handleToggleActive(item)}
                 >
@@ -203,13 +227,13 @@ export function CustomersScreen({ navigation }) {
                   >
                     {item.isActive ? 'Deactivate' : 'Activate'}
                   </Text>
-                </Pressable>
+                </Touchable>
               </View>
-            </Pressable>
+            </Touchable>
           )}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -237,7 +261,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     paddingHorizontal: spacing.sm,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   filterRow: {
@@ -258,8 +282,8 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
   },
   filterChipText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
   },
   filterChipTextActive: {
@@ -289,14 +313,20 @@ const styles = StyleSheet.create({
   },
   companyName: {
     flex: 1,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
   metaText: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
     marginTop: 2,
+  },
+  owedText: {
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
+    color: colors.warning,
+    marginTop: 4,
   },
   cardActions: {
     flexDirection: 'row',
@@ -318,8 +348,8 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   actionText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.primary,
   },
 });

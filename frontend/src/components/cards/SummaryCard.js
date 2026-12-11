@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
 
 export function SummaryCard({
   title,
@@ -13,7 +13,6 @@ export function SummaryCard({
 }) {
   return (
     <View style={[styles.card, shadows.card, style]}>
-      <View style={[styles.topAccent, { backgroundColor: accentColor }]} />
       <View style={styles.inner}>
         <View style={styles.headerRow}>
           <Text style={styles.title} numberOfLines={2}>
@@ -44,10 +43,6 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
-  topAccent: {
-    height: 3,
-    width: '100%',
-  },
   inner: {
     padding: spacing.md,
   },
@@ -59,8 +54,8 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.secondaryText,
     marginRight: spacing.xs,
     lineHeight: 16,
@@ -73,15 +68,15 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   value: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: fonts.heading,
+    fontWeight: fonts.bold,
     color: colors.text,
     letterSpacing: -0.2,
   },
   subtitle: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.secondaryText,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
 });

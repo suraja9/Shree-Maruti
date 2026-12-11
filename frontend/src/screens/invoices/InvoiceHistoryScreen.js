@@ -3,14 +3,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandHeader } from '../../components/common/BrandHeader';
 import { StateMessage } from '../../components/common/StateMessage';
 import { DatePickerField } from '../../components/forms/DatePickerField';
@@ -19,12 +17,13 @@ import { InvoiceListItem } from '../../components/invoice/InvoiceListItem';
 import { INVOICE_STATUSES } from '../../constants/branding';
 import { useApp } from '../../hooks/useApp';
 import {
-  generateOrDownloadInvoicePdf,
   listInvoices,
+  previewInvoicePdf,
   shareInvoicePdf,
 } from '../../services/invoice/invoiceService';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
 import { getMonthKey, getMonthLabel, parseDDMMYYYY } from '../../utils/date';
+import { Touchable } from '../../components/common/Touchable';
 
 const STATUS_OPTIONS = [
   { label: 'All Statuses', value: 'ALL' },
@@ -85,7 +84,7 @@ export function InvoiceHistoryScreen({ navigation }) {
       if (dateFilter && inv.invoiceDate !== dateFilter) return false;
       if (q) {
         return (
-          inv.invoiceNumber.toLowerCase().includes(q) ||
+          (inv.invoiceNumber || '').toLowerCase().includes(q) ||
           (inv.customerName || '').toLowerCase().includes(q)
         );
       }
@@ -93,15 +92,12 @@ export function InvoiceHistoryScreen({ navigation }) {
     });
   }, [allInvoices, search, statusFilter, monthFilter, dateFilter]);
 
-  const handleDownload = async (invoice) => {
+  const handleViewPdf = async (invoice) => {
     setBusyId(invoice.id);
     try {
-      const res = await generateOrDownloadInvoicePdf(invoice, settings);
-      if (!res.printedOnWeb) {
-        Alert.alert('PDF Saved', `Saved ${res.fileName} to app documents.`);
-      }
+      await previewInvoicePdf(invoice, settings);
     } catch (err) {
-      Alert.alert('Download Failed', err.message || 'Unable to generate PDF.');
+      Alert.alert('PDF Failed', err.message || 'Unable to open PDF.');
     } finally {
       setBusyId(null);
     }
@@ -124,7 +120,7 @@ export function InvoiceHistoryScreen({ navigation }) {
     (dateFilter ? 1 : 0);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={styles.safeArea}>
       <BrandHeader
         title="Invoices"
         subtitle="Search, preview, share PDF & duplicate"
@@ -147,17 +143,17 @@ export function InvoiceHistoryScreen({ navigation }) {
               placeholderTextColor={colors.mutedText}
             />
             {search ? (
-              <Pressable onPress={() => setSearch('')}>
+              <Touchable onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search">
                 <MaterialCommunityIcons
                   name="close-circle"
                   size={18}
                   color={colors.mutedText}
                 />
-              </Pressable>
+              </Touchable>
             ) : null}
           </View>
 
-          <Pressable
+          <Touchable
             style={[
               styles.filterToggleBtn,
               activeFilterCount > 0 && styles.filterToggleActive,
@@ -172,7 +168,7 @@ export function InvoiceHistoryScreen({ navigation }) {
             {activeFilterCount > 0 ? (
               <Text style={styles.filterCountText}>{activeFilterCount}</Text>
             ) : null}
-          </Pressable>
+          </Touchable>
         </View>
 
         {showFilters ? (
@@ -202,7 +198,7 @@ export function InvoiceHistoryScreen({ navigation }) {
               onChange={setDateFilter}
             />
 
-            <Pressable
+            <Touchable
               onPress={() => {
                 setStatusFilter('ALL');
                 setMonthFilter('ALL');
@@ -211,7 +207,7 @@ export function InvoiceHistoryScreen({ navigation }) {
               style={styles.clearFiltersBtn}
             >
               <Text style={styles.clearFiltersText}>Clear All Filters</Text>
-            </Pressable>
+            </Touchable>
           </View>
         ) : null}
       </View>
@@ -248,8 +244,12 @@ export function InvoiceHistoryScreen({ navigation }) {
           ListEmptyComponent={
             <StateMessage
               type="empty"
-              title="No matching invoices"
-              message="Try clearing filters or create a new invoice."
+              title={allInvoices.length ? 'No matching invoices' : 'No invoices yet'}
+              message={
+                allInvoices.length
+                  ? 'Try clearing filters or create a new invoice.'
+                  : 'Create your first invoice; it will be listed here.'
+              }
               actionLabel="Create Invoice"
               onAction={() => navigation.navigate('CreateInvoice')}
             />
@@ -263,20 +263,20 @@ export function InvoiceHistoryScreen({ navigation }) {
               }
               actions={
                 <>
-                  <Pressable
+                  <Touchable
                     style={styles.quickBtn}
-                    onPress={() => handleDownload(item)}
+                    onPress={() => handleViewPdf(item)}
                     disabled={busyId === item.id}
                   >
                     <MaterialCommunityIcons
-                      name="download-outline"
+                      name="file-eye-outline"
                       size={15}
                       color={colors.primary}
                     />
                     <Text style={styles.quickBtnText}>PDF</Text>
-                  </Pressable>
+                  </Touchable>
 
-                  <Pressable
+                  <Touchable
                     style={styles.quickBtn}
                     onPress={() => handleShare(item)}
                     disabled={busyId === item.id}
@@ -287,9 +287,9 @@ export function InvoiceHistoryScreen({ navigation }) {
                       color={colors.primary}
                     />
                     <Text style={styles.quickBtnText}>Share</Text>
-                  </Pressable>
+                  </Touchable>
 
-                  <Pressable
+                  <Touchable
                     style={styles.quickBtn}
                     onPress={() =>
                       navigation.navigate('CreateInvoice', { duplicateFrom: item })
@@ -301,10 +301,10 @@ export function InvoiceHistoryScreen({ navigation }) {
                       color={colors.primary}
                     />
                     <Text style={styles.quickBtnText}>Duplicate</Text>
-                  </Pressable>
+                  </Touchable>
 
                   {item.status === 'DRAFT' ? (
-                    <Pressable
+                    <Touchable
                       style={[styles.quickBtn, styles.editDraftBtn]}
                       onPress={() =>
                         navigation.navigate('CreateInvoice', { editInvoice: item })
@@ -318,7 +318,7 @@ export function InvoiceHistoryScreen({ navigation }) {
                       <Text style={[styles.quickBtnText, { color: colors.warning }]}>
                         Edit Draft
                       </Text>
-                    </Pressable>
+                    </Touchable>
                   ) : null}
                 </>
               }
@@ -326,7 +326,7 @@ export function InvoiceHistoryScreen({ navigation }) {
           )}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -359,7 +359,7 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 9,
     paddingHorizontal: spacing.sm,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
   },
   filterToggleBtn: {
@@ -379,8 +379,8 @@ const styles = StyleSheet.create({
   },
   filterCountText: {
     color: colors.surface,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
   },
   filterBox: {
     backgroundColor: colors.surface,
@@ -402,8 +402,8 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   clearFiltersText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
     color: colors.brandRed,
   },
   padded: {
@@ -426,8 +426,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.warningSoft,
   },
   quickBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.primary,
   },
 });

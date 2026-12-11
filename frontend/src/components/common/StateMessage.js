@@ -1,8 +1,39 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { useEffect, useRef } from 'react';
+import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
+import { colors, radii, spacing, fonts, motion } from '../../theme/tokens';
 import { AppButton } from './AppButton';
-import { TruckLoader } from './TruckLoader';
+
+// Grey shapes where the content will appear, pulsing gently (still when animations are off).
+function LoadingPlaceholder({ label }) {
+  const pulse = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (motion.reduced) return undefined;
+    const native = Platform.OS !== 'web';
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, { toValue: 0.45, duration: 700, useNativeDriver: native }),
+        Animated.timing(pulse, { toValue: 1, duration: 700, useNativeDriver: native }),
+      ])
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [pulse]);
+
+  return (
+    <Animated.View accessibilityRole="progressbar" accessibilityLabel={label} style={{ opacity: pulse }}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.placeholderCard}>
+          <View style={styles.placeholderRow}>
+            <View style={[styles.placeholderLine, { width: '45%' }]} />
+            <View style={[styles.placeholderLine, { width: '22%' }]} />
+          </View>
+          <View style={[styles.placeholderLine, styles.placeholderShort]} />
+        </View>
+      ))}
+    </Animated.View>
+  );
+}
 
 export function StateMessage({
   type = 'empty', // 'loading' | 'empty' | 'error'
@@ -11,18 +42,7 @@ export function StateMessage({
   actionLabel,
   onAction,
 }) {
-  if (type === 'loading') {
-    return (
-      <View style={styles.box}>
-        <TruckLoader
-          label={title || 'Loading...'}
-          duration={1200}
-          loop
-          compact
-        />
-      </View>
-    );
-  }
+  if (type === 'loading') return <LoadingPlaceholder label={title || 'Loading'} />;
 
   const isError = type === 'error';
   return (
@@ -66,19 +86,40 @@ const styles = StyleSheet.create({
   },
   title: {
     marginTop: spacing.sm,
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
     textAlign: 'center',
   },
   message: {
     marginTop: 4,
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
     textAlign: 'center',
     lineHeight: 18,
   },
   button: {
     marginTop: spacing.md,
+  },
+  placeholderCard: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.lg,
+    marginVertical: spacing.sm,
+    gap: spacing.md,
+  },
+  placeholderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  placeholderLine: {
+    height: 12,
+    borderRadius: radii.sm,
+    backgroundColor: colors.border,
+  },
+  placeholderShort: {
+    width: '30%',
   },
 });

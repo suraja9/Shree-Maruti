@@ -10,14 +10,16 @@ import {
   View,
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { AppInput } from '../../components/common/AppInput';
 import { useApp } from '../../hooks/useApp';
 import { createCustomer, updateCustomer } from '../../services/customer/customerService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { isValidEmail, isValidGstin, isValidPhone } from '../../utils/validators';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
+import { isValidEmail, isValidGstin, isValidPhone, stateFromGstin } from '../../utils/validators';
 
 export function CustomerFormScreen({ route, navigation }) {
   const { bumpDataVersion } = useApp();
+  const toast = useToast();
   const initialMode = route?.params?.mode || 'create'; // 'create' | 'edit' | 'view'
   const existing = route?.params?.customer || null;
   const onCreatedCallback = route?.params?.onCustomerCreated;
@@ -82,6 +84,7 @@ export function CustomerFormScreen({ route, navigation }) {
       if (typeof onCreatedCallback === 'function') {
         onCreatedCallback(saved);
       }
+      toast('Customer saved');
       navigation.goBack();
     } catch (err) {
       Alert.alert('Save Failed', err.message || 'Unable to save customer.');
@@ -125,7 +128,12 @@ export function CustomerFormScreen({ route, navigation }) {
           <AppInput
             label="GSTIN"
             value={gstin}
-            onChangeText={(v) => setGstin(v.toUpperCase())}
+            onChangeText={(v) => {
+              setGstin(v.toUpperCase());
+              // A registered customer's place of supply is their GSTIN state.
+              const state = stateFromGstin(v);
+              if (state) setPlaceOfSupply(state.toUpperCase());
+            }}
             placeholder="e.g. 18AAECS2980A1ZI"
             autoCapitalize="characters"
             maxLength={15}
@@ -138,7 +146,7 @@ export function CustomerFormScreen({ route, navigation }) {
             required
             value={placeOfSupply}
             onChangeText={(v) => setPlaceOfSupply(v.toUpperCase())}
-            placeholder="e.g. GUWAHATI"
+            placeholder="State, e.g. ASSAM (18)"
             autoCapitalize="characters"
             editable={!isReadOnly}
             error={errors.placeOfSupply}
@@ -231,8 +239,8 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   switchLabel: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: fonts.body,
+    fontWeight: fonts.semibold,
     color: colors.text,
   },
 });

@@ -2,14 +2,12 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
-  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
 import { SummaryCard } from '../../components/cards/SummaryCard';
 import {
   CustomerRevenueChart,
@@ -17,6 +15,7 @@ import {
   RevenueTrendChart,
 } from '../../components/charts/NativeCharts';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { BrandHeader } from '../../components/common/BrandHeader';
 import { StateMessage } from '../../components/common/StateMessage';
 import { DatePickerField } from '../../components/forms/DatePickerField';
@@ -26,12 +25,20 @@ import {
   exportReportPdf,
   getReportsData,
 } from '../../services/reports/reportsService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { parseDDMMYYYY } from '../../utils/date';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
+import { getPresetRange, parseDDMMYYYY } from '../../utils/date';
 import { formatINR } from '../../utils/money';
+import { Touchable } from '../../components/common/Touchable';
+
+const DATE_PRESETS = [
+  { key: 'THIS_MONTH', label: 'This Month' },
+  { key: 'LAST_MONTH', label: 'Last Month' },
+  { key: 'THIS_FY', label: 'This FY' },
+];
 
 export function ReportsScreen({ navigation }) {
   const { dataVersion, settings } = useApp();
+  const toast = useToast();
   const [fromDateStr, setFromDateStr] = useState('');
   const [toDateStr, setToDateStr] = useState('');
   const [loading, setLoading] = useState(true);
@@ -81,7 +88,7 @@ export function ReportsScreen({ navigation }) {
     try {
       const res = await exportReportCsv(report);
       if (res.exportedOnWeb) {
-        Alert.alert('CSV Prepared', 'CSV export generated in memory for web mode.');
+        toast('CSV file downloaded');
       }
     } catch (err) {
       Alert.alert('Export Error', err.message || 'Failed to export Excel CSV.');
@@ -94,7 +101,7 @@ export function ReportsScreen({ navigation }) {
   const yearlyRevenue = report?.yearlyRevenue || [];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
+    <View style={styles.safeArea}>
       <BrandHeader
         title="Reports & Analytics"
         subtitle="Invoiced revenue & GST breakdown"
@@ -129,15 +136,36 @@ export function ReportsScreen({ navigation }) {
           <View style={styles.filterHeader}>
             <Text style={styles.filterTitle}>Date-Range Filter</Text>
             {fromDateStr || toDateStr ? (
-              <Pressable
+              <Touchable
                 onPress={() => {
                   setFromDateStr('');
                   setToDateStr('');
                 }}
               >
                 <Text style={styles.clearText}>Reset</Text>
-              </Pressable>
+              </Touchable>
             ) : null}
+          </View>
+          {/* GST returns are filed by month, so these save typing two dates each time. */}
+          <View style={styles.presetRow}>
+            {DATE_PRESETS.map((p) => {
+              const range = getPresetRange(p.key);
+              const active = range.from === fromDateStr && range.to === toDateStr;
+              return (
+                <Touchable
+                  key={p.key}
+                  style={[styles.presetChip, active && styles.presetChipActive]}
+                  onPress={() => {
+                    setFromDateStr(range.from);
+                    setToDateStr(range.to);
+                  }}
+                >
+                  <Text style={[styles.presetText, active && styles.presetTextActive]}>
+                    {p.label}
+                  </Text>
+                </Touchable>
+              );
+            })}
           </View>
           <View style={styles.twoCol}>
             <View style={styles.col}>
@@ -224,7 +252,7 @@ export function ReportsScreen({ navigation }) {
                 yearlyRevenue.map((yr) => (
                   <View key={yr.year} style={styles.gstRow}>
                     <Text style={styles.gstLabel}>
-                      FY / Year {yr.year} ({yr.invoiceCount} invoices)
+                      FY {yr.year} ({yr.invoiceCount} invoices)
                     </Text>
                     <Text style={styles.gstVal}>{formatINR(yr.revenue)}</Text>
                   </View>
@@ -265,7 +293,7 @@ export function ReportsScreen({ navigation }) {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -289,7 +317,7 @@ const styles = StyleSheet.create({
   },
   noticeText: {
     flex: 1,
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.primary,
   },
   filterCard: {
@@ -307,13 +335,39 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
   },
   filterTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
   },
+  presetRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
+  presetChip: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  presetChipActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  presetText: {
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
+    color: colors.primary,
+  },
+  presetTextActive: {
+    color: colors.surface,
+  },
   clearText: {
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
     color: colors.brandRed,
   },
   twoCol: {
@@ -333,8 +387,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   cardTitle: {
-    fontSize: 14,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.primary,
     marginBottom: spacing.sm,
   },
@@ -346,16 +400,16 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.border,
   },
   gstLabel: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
   },
   gstVal: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   emptyText: {
-    fontSize: 13,
+    fontSize: fonts.body,
     color: colors.secondaryText,
   },
   exportRow: {

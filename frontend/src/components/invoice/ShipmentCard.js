@@ -1,12 +1,13 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { LayoutAnimation, StyleSheet, Text, View } from 'react-native';
 import { SHIPMENT_MODES, SHIPMENT_REMARKS } from '../../constants/branding';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 import { AppInput } from '../common/AppInput';
 import { DatePickerField } from '../forms/DatePickerField';
 import { SelectModalField } from '../forms/SelectModalField';
+import { Touchable } from '../common/Touchable';
 
 const MODE_OPTIONS = SHIPMENT_MODES.map((m) => ({ label: m, value: m }));
 const REMARKS_OPTIONS = SHIPMENT_REMARKS.map((r) => ({ label: r, value: r }));
@@ -18,14 +19,26 @@ export function ShipmentCard({
   onChangeField,
   onRemove,
   canRemove = true,
+  onLayout,
 }) {
   const [expanded, setExpanded] = useState(true);
+  // A row with errors stays open, so the red fields can be seen.
+  const open = expanded || Object.values(errors).some(Boolean);
+  // The keyboard's Next key walks docket -> weight -> destination -> amount
+  // (mode and remarks are copied from the row above, so they are skipped).
+  const weightRef = useRef(null);
+  const destinationRef = useRef(null);
+  const amountRef = useRef(null);
+  const next = (ref) => ({ returnKeyType: 'next', submitBehavior: 'submit', onSubmitEditing: () => ref.current?.focus() });
 
   return (
-    <View style={[styles.card, shadows.card]}>
-      <Pressable
+    <View style={[styles.card, shadows.card]} onLayout={onLayout}>
+      <Touchable
         style={styles.cardHeader}
-        onPress={() => setExpanded((prev) => !prev)}
+        onPress={() => {
+          if (!motion.reduced) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+          setExpanded(!open);
+        }}
       >
         <View style={styles.headerLeft}>
           <View style={styles.serialBadge}>
@@ -46,7 +59,7 @@ export function ShipmentCard({
 
         <View style={styles.headerActions}>
           {canRemove ? (
-            <Pressable
+            <Touchable
               onPress={onRemove}
               style={styles.removeBtn}
               hitSlop={8}
@@ -57,17 +70,17 @@ export function ShipmentCard({
                 size={18}
                 color={colors.brandRed}
               />
-            </Pressable>
+            </Touchable>
           ) : null}
           <MaterialCommunityIcons
-            name={expanded ? 'chevron-up' : 'chevron-down'}
+            name={open ? 'chevron-up' : 'chevron-down'}
             size={20}
             color={colors.secondaryText}
           />
         </View>
-      </Pressable>
+      </Touchable>
 
-      {expanded ? (
+      {open ? (
         <View style={styles.body}>
           <View style={styles.twoCol}>
             <View style={styles.col}>
@@ -88,6 +101,7 @@ export function ShipmentCard({
                 placeholder="e.g. AWB8821041"
                 autoCapitalize="characters"
                 error={errors.docketNumber}
+                {...next(weightRef)}
               />
             </View>
           </View>
@@ -96,6 +110,8 @@ export function ShipmentCard({
             <View style={styles.col}>
               <AppInput
                 label="Weight (kg)"
+                ref={weightRef}
+                {...next(destinationRef)}
                 required
                 value={String(shipment.weight ?? '')}
                 onChangeText={(val) => onChangeField('weight', val)}
@@ -107,6 +123,8 @@ export function ShipmentCard({
             <View style={styles.col}>
               <AppInput
                 label="Destination"
+                ref={destinationRef}
+                {...next(amountRef)}
                 required
                 value={shipment.destination}
                 onChangeText={(val) => onChangeField('destination', val)}
@@ -142,6 +160,8 @@ export function ShipmentCard({
 
           <AppInput
             label="Amount (₹)"
+            ref={amountRef}
+            returnKeyType="done"
             required
             value={String(shipment.amount ?? '')}
             onChangeText={(val) => onChangeField('amount', val)}
@@ -190,19 +210,19 @@ const styles = StyleSheet.create({
   },
   serialText: {
     color: colors.surface,
-    fontSize: 12,
-    fontWeight: '700',
+    fontSize: fonts.small,
+    fontWeight: fonts.bold,
   },
   summaryBlock: {
     flex: 1,
   },
   summaryTitle: {
-    fontSize: 13,
-    fontWeight: '700',
+    fontSize: fonts.body,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   summarySub: {
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.secondaryText,
     marginTop: 1,
   },

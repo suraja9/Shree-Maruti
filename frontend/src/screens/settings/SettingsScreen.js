@@ -6,17 +6,23 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { useToast } from '../../components/common/Toast';
 import { AppInput } from '../../components/common/AppInput';
+import { StateMessage } from '../../components/common/StateMessage';
 import { SelectModalField } from '../../components/forms/SelectModalField';
 import { useApp } from '../../hooks/useApp';
+import { supabase } from '../../services/api/supabase';
 import { changePassword } from '../../services/auth/authService';
-import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { isValidGstin, isValidIfsc } from '../../utils/validators';
+import { confirmWithPhoneLock } from '../../services/auth/phoneLock';
+import { shareBackup } from '../../services/settings/settingsService';
+import { colors, radii, shadows, spacing, fonts } from '../../theme/tokens';
+import { isValidGstin, isValidIfsc, placeFromAddress } from '../../utils/validators';
+
+const ROLE_LABELS = { owner: 'Owner', staff: 'Staff' };
 
 const TAX_MODES = [
   { label: 'CGST + SGST (Intra-State)', value: 'CGST_SGST' },
@@ -24,16 +30,21 @@ const TAX_MODES = [
 ];
 
 export function SettingsScreen() {
-  const { settings, saveSettings, user, logout } = useApp();
+  const { settings, saveSettings, refreshSettings, user, logout, isOwner } = useApp();
+  const toast = useToast();
+
+  // The invoice counter moves on every finalize, so load fresh values before showing the form
+  // (showing it earlier would let the reload overwrite what the user is typing).
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    refreshSettings().finally(() => setReady(true));
+  }, [refreshSettings]);
 
   const [company, setCompany] = useState(settings.company);
   const [bank, setBank] = useState(settings.bank);
   const [invoiceCfg, setInvoiceCfg] = useState(settings.invoice);
-  const [apiBaseUrl, setApiBaseUrl] = useState(settings.apiConfig?.baseUrl || '');
-  const [useMockMode, setUseMockMode] = useState(
-    settings.apiConfig?.useMockMode ?? true
-  );
   const [saving, setSaving] = useState(false);
+  const offline = !supabase; // no Supabase: data lives on this phone
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -43,8 +54,6 @@ export function SettingsScreen() {
     setCompany(settings.company);
     setBank(settings.bank);
     setInvoiceCfg(settings.invoice);
-    setApiBaseUrl(settings.apiConfig?.baseUrl || '');
-    setUseMockMode(settings.apiConfig?.useMockMode ?? true);
   }, [settings]);
 
   const handleSaveSettings = async () => {
@@ -56,12 +65,26 @@ export function SettingsScreen() {
       Alert.alert('Invalid IFSC', 'Please enter a valid 11-character IFSC code.');
       return;
     }
-    if (!useMockMode && !apiBaseUrl.trim()) {
-      Alert.alert(
-        'Backend URL Required',
-        'Provide your Hostinger backend URL or enable Mock Preview Mode.'
-      );
+    // Send the counter only if the user changed it, so saving never moves it back.
+    const { nextSequence, ...invoiceRest } = invoiceCfg;
+    const sequenceChanged = String(nextSequence) !== String(settings.invoice?.nextSequence);
+    const sequence = Number(nextSequence);
+    // An empty field would otherwise restart numbering at 0001.
+    if (sequenceChanged && !(Number.isInteger(sequence) && sequence >= 1)) {
+      Alert.alert('Invalid Next Sequence #', 'Enter a whole number of 1 or more.');
       return;
+    }
+
+    // The bank account is printed on every invoice; a swapped number would redirect customer payments.
+    if (JSON.stringify(bank) !== JSON.stringify(settings.bank)) {
+      const { ok, noLock } = await confirmWithPhoneLock('Confirm the bank details change');
+      if (!ok) {
+        Alert.alert(
+          'Bank Details Not Saved',
+          noLock ? 'Set a screen lock on this phone first.' : 'The screen lock was not confirmed.'
+        );
+        return;
+      }
     }
 
     setSaving(true);
@@ -70,22 +93,30 @@ export function SettingsScreen() {
         company,
         bank,
         invoice: {
-          ...invoiceCfg,
-          nextSequence: Number(invoiceCfg.nextSequence) || 1,
+          ...invoiceRest,
+          ...(sequenceChanged && { nextSequence: sequence }),
           defaultCgstRate: Number(invoiceCfg.defaultCgstRate) || 0,
           defaultSgstRate: Number(invoiceCfg.defaultSgstRate) || 0,
           defaultIgstRate: Number(invoiceCfg.defaultIgstRate) || 0,
         },
-        apiConfig: {
-          baseUrl: apiBaseUrl.trim().replace(/\/+$/, ''),
-          useMockMode,
-        },
       });
-      Alert.alert('Saved', 'Business, invoice & server settings updated.');
+      toast('Settings saved');
     } catch (err) {
       Alert.alert('Save Failed', err.message || 'Unable to save settings.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const [backingUp, setBackingUp] = useState(false);
+  const handleBackup = async () => {
+    setBackingUp(true);
+    try {
+      await shareBackup();
+    } catch (err) {
+      Alert.alert('Backup Failed', err.message || 'Could not create the backup file.');
+    } finally {
+      setBackingUp(false);
     }
   };
 
@@ -95,13 +126,21 @@ export function SettingsScreen() {
       const res = await changePassword({ currentPassword, newPassword });
       setCurrentPassword('');
       setNewPassword('');
-      Alert.alert('Password Updated', res.message || 'Password updated.');
+      toast(res.message || 'Password updated');
     } catch (err) {
       Alert.alert('Update Failed', err.message || 'Could not update password.');
     } finally {
       setChangingPwd(false);
     }
   };
+
+  if (!ready) {
+    return (
+      <View style={[styles.flex, styles.content]}>
+        <StateMessage type="loading" title="Loading settings..." />
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -128,34 +167,45 @@ export function SettingsScreen() {
               <Text style={styles.profileName}>{user?.name || 'User'}</Text>
               <Text style={styles.profileMeta}>{user?.email}</Text>
               <Text style={styles.profileMeta}>
-                {user?.role} • {user?.branch}
+                {[ROLE_LABELS[user?.role], placeFromAddress(settings?.company?.address)].filter(Boolean).join(' • ')}
               </Text>
             </View>
           </View>
 
-          <AppInput
-            label="Current Password"
-            value={currentPassword}
-            onChangeText={setCurrentPassword}
-            secureTextEntry
-            placeholder="Enter current password"
-          />
-          <AppInput
-            label="New Password"
-            value={newPassword}
-            onChangeText={setNewPassword}
-            secureTextEntry
-            placeholder="Minimum 6 characters"
-          />
+          {/* Offline there is no account password to change; the phone's screen lock protects the app. */}
+          {offline ? (
+            <Text style={styles.hint}>
+              Protected by this phone's screen lock (fingerprint, PIN or pattern).
+            </Text>
+          ) : (
+            <>
+              <AppInput
+                label="Current Password"
+                value={currentPassword}
+                onChangeText={setCurrentPassword}
+                secureTextEntry
+                placeholder="Enter current password"
+              />
+              <AppInput
+                label="New Password"
+                value={newPassword}
+                onChangeText={setNewPassword}
+                secureTextEntry
+                placeholder="Minimum 6 characters"
+              />
+            </>
+          )}
           <View style={styles.twoCol}>
-            <AppButton
-              title="Change Password"
-              variant="outline"
-              size="sm"
-              onPress={handleChangePassword}
-              loading={changingPwd}
-              style={styles.col}
-            />
+            {offline ? null : (
+              <AppButton
+                title="Change Password"
+                variant="outline"
+                size="sm"
+                onPress={handleChangePassword}
+                loading={changingPwd}
+                style={styles.col}
+              />
+            )}
             <AppButton
               title="Logout"
               icon="logout"
@@ -167,6 +217,15 @@ export function SettingsScreen() {
           </View>
         </View>
 
+        {!isOwner ? (
+          <View style={[styles.card, shadows.card]}>
+            <Text style={styles.cardTitle}>Business Settings</Text>
+            <Text style={styles.hint}>
+              Only the owner can change the company, bank and invoice settings.
+            </Text>
+          </View>
+        ) : (
+        <>
         {/* COMPANY INFORMATION */}
         <View style={[styles.card, shadows.card]}>
           <Text style={styles.cardTitle}>Company Information</Text>
@@ -332,26 +391,21 @@ export function SettingsScreen() {
           />
         </View>
 
-        {/* HOSTINGER BACKEND CONFIG */}
+        {/* BACKUP: Supabase's free plan keeps none either */}
         <View style={[styles.card, shadows.card]}>
-          <Text style={styles.cardTitle}>Backend API Configuration (Hostinger)</Text>
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Use Local Mock Mode</Text>
-            <Switch
-              value={useMockMode}
-              onValueChange={setUseMockMode}
-              trackColor={{ false: colors.borderStrong, true: '#93B4E8' }}
-              thumbColor={useMockMode ? colors.primary : '#F1F5F9'}
+            <Text style={styles.cardTitle}>Data & Backup</Text>
+            <Text style={styles.hint}>
+              {offline
+                ? 'Invoices, customers and settings are saved on this phone only. If the phone is lost or the app is uninstalled, they are gone. Back up often and keep the file somewhere safe, such as email or Google Drive.'
+                : 'Invoices, customers and settings are kept online and shared with your staff. The free Supabase plan keeps no backups, so back up every week and keep the file somewhere safe, such as email or Google Drive.'}
+            </Text>
+            <AppButton
+              title="Back Up Data"
+              icon="database-export-outline"
+              variant="outline"
+              onPress={handleBackup}
+              loading={backingUp}
             />
-          </View>
-          <AppInput
-            label="Backend Base URL"
-            value={apiBaseUrl}
-            onChangeText={setApiBaseUrl}
-            placeholder="https://api.yourdomain.com"
-            autoCapitalize="none"
-            keyboardType="url"
-          />
         </View>
 
         <AppButton
@@ -360,6 +414,8 @@ export function SettingsScreen() {
           onPress={handleSaveSettings}
           loading={saving}
         />
+        </>
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -386,8 +442,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.primary,
     marginBottom: spacing.md,
   },
@@ -412,12 +468,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   profileName: {
-    fontSize: 15,
-    fontWeight: '700',
+    fontSize: fonts.title,
+    fontWeight: fonts.bold,
     color: colors.text,
   },
   profileMeta: {
-    fontSize: 12,
+    fontSize: fonts.small,
     color: colors.secondaryText,
     marginTop: 1,
   },
@@ -428,15 +484,10 @@ const styles = StyleSheet.create({
   col: {
     flex: 1,
   },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  hint: {
+    fontSize: fonts.body,
+    lineHeight: 19,
+    color: colors.secondaryText,
     marginBottom: spacing.md,
-  },
-  switchLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
   },
 });

@@ -1,82 +1,81 @@
 import { File, Paths } from 'expo-file-system';
 import * as Print from 'expo-print';
-import * as SecureStore from 'expo-secure-store';
 import * as Sharing from 'expo-sharing';
 import { Platform } from 'react-native';
-import { API_ENDPOINTS, STORAGE_KEYS } from '../../constants/endpoints';
-import { getMonthKey, parseDDMMYYYY } from '../../utils/date';
+import { parseDDMMYYYY } from '../../utils/date';
 import { buildInvoicePdfHtml } from '../../utils/invoiceHtml';
-import { apiClient, getApiConnectionState } from '../api/apiClient';
+import { formatInvoiceNumber } from '../../utils/validators';
+import { invoiceFromRow, invoiceToRow } from '../api/rows';
+import { fetchAll, must, supabase } from '../api/supabase';
 import {
   getNextMockInvoiceNumber,
-  incrementMockInvoiceSequence,
+  isIssued,
   mockStore,
   rebuildInvoiceWithTotals,
+  saveLocalData,
+  takeNextMockInvoiceNumber,
 } from '../mock/mockStore';
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// Allowed status changes. A finalized invoice is never edited, only moved forward or cancelled.
+// With Supabase the database enforces the same rules (backend/schema.sql).
+const STATUS_FLOW = {
+  DRAFT: ['FINALIZED'],
+  FINALIZED: ['SENT', 'CANCELLED'],
+  SENT: ['CANCELLED'],
+};
+
+// Changes one invoice in Supabase and returns it; no row back means it was not found.
+async function updateRow(id, patch) {
+  const rows = must(await supabase.from('invoices').update(patch).eq('id', id).select());
+  if (!rows.length) throw new Error('Invoice not found.');
+  return invoiceFromRow(rows[0]);
+}
+
+// Preview only: the real number is given when the invoice is finalized.
 export async function getNextInvoiceNumber() {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
+  if (supabase) {
     try {
-      const response = await apiClient.get(`${API_ENDPOINTS.INVOICES}/next-number`);
-      if (response.data?.invoiceNumber) {
-        return response.data.invoiceNumber;
-      }
+      const { invoice } = must(await supabase.from('settings').select('invoice').eq('id', 1).single());
+      return formatInvoiceNumber(invoice.prefix, invoice.nextSequence, invoice.paddingLength);
     } catch {
-      // Fallback to local sequence preview if endpoint unavailable
+      return '';
     }
   }
   return getNextMockInvoiceNumber();
 }
 
-export async function listInvoices({
-  search = '',
-  status = 'ALL',
-  monthKey = 'ALL',
-  fromDate = null,
-  toDate = null,
-} = {}) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.get(API_ENDPOINTS.INVOICES, {
-      params: { search, status, monthKey, fromDate, toDate },
-    });
-    return response.data?.invoices || response.data || [];
-  }
+// Newest first. Filtering happens on the Invoices screen.
+export async function listInvoices() {
+  if (supabase) return (await fetchAll('invoices', 'invoice_date')).map(invoiceFromRow);
 
   await sleep(180);
-  const query = search.trim().toLowerCase();
+  return [...mockStore.invoices].sort(
+    (a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate)
+  );
+}
 
-  return [...mockStore.invoices]
-    .filter((inv) => {
-      if (status !== 'ALL' && inv.status !== status) return false;
-      if (monthKey !== 'ALL' && getMonthKey(inv.invoiceDate) !== monthKey) return false;
-      if (fromDate) {
-        const d = parseDDMMYYYY(inv.invoiceDate);
-        if (d < fromDate) return false;
-      }
-      if (toDate) {
-        const d = parseDDMMYYYY(inv.invoiceDate);
-        if (d > toDate) return false;
-      }
-      if (query) {
-        return (
-          inv.invoiceNumber.toLowerCase().includes(query) ||
-          (inv.customerName || '').toLowerCase().includes(query)
-        );
-      }
-      return true;
-    })
-    .sort((a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate));
+// Docket numbers that are already on another invoice that is not cancelled.
+// shortcut: reads every invoice; past ~20,000 invoices ask the database for these dockets instead.
+export async function findBilledDockets(docketNumbers, excludeInvoiceId) {
+  const clean = (d) => String(d || '').trim().toUpperCase();
+  const wanted = new Set(docketNumbers.map(clean).filter(Boolean));
+  const invoices = await listInvoices();
+  return invoices
+    .filter((inv) => inv.id !== excludeInvoiceId && inv.status !== 'CANCELLED')
+    .flatMap((inv) =>
+      (inv.shipments || [])
+        .filter((s) => wanted.has(clean(s.docketNumber)))
+        .map((s) => ({ docketNumber: clean(s.docketNumber), invoiceNumber: inv.invoiceNumber || 'a draft' }))
+    );
 }
 
 export async function getInvoiceById(id) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.get(`${API_ENDPOINTS.INVOICES}/${id}`);
-    return response.data?.invoice || response.data;
+  if (supabase) {
+    const row = must(await supabase.from('invoices').select('*').eq('id', id).maybeSingle());
+    if (!row) throw new Error('Invoice not found.');
+    return invoiceFromRow(row);
   }
 
   await sleep(120);
@@ -86,41 +85,49 @@ export async function getInvoiceById(id) {
 }
 
 export async function createInvoice(payload) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.post(API_ENDPOINTS.INVOICES, payload);
-    return response.data?.invoice || response.data;
+  if (supabase) {
+    return invoiceFromRow(must(await supabase.from('invoices').insert(invoiceToRow(payload)).select().single()));
   }
 
   await sleep(260);
   const now = new Date().toISOString();
   const created = rebuildInvoiceWithTotals({
     ...payload,
+    invoiceNumber: payload.status === 'FINALIZED' ? takeNextMockInvoiceNumber() : '',
     id: `inv-${Date.now()}`,
     createdAt: now,
     updatedAt: now,
   });
   mockStore.invoices.unshift(created);
-  if (created.invoiceNumber === getNextMockInvoiceNumber()) {
-    incrementMockInvoiceSequence();
-  }
+  await saveLocalData();
   return created;
 }
 
 export async function updateInvoice(id, payload) {
-  const { useMockMode } = getApiConnectionState();
-  if (!useMockMode) {
-    const response = await apiClient.put(`${API_ENDPOINTS.INVOICES}/${id}`, payload);
-    return response.data?.invoice || response.data;
+  if (supabase) {
+    // A status change sends the status only; a draft edit sends the whole invoice.
+    return updateRow(id, payload.allowStatusTransitionOnly ? { status: payload.status } : invoiceToRow(payload));
   }
 
   await sleep(220);
   const index = mockStore.invoices.findIndex((inv) => inv.id === id);
   if (index === -1) throw new Error('Invoice not found.');
   const existing = mockStore.invoices[index];
+  const now = new Date().toISOString();
 
-  // Enforce controlled editing: finalized/sent invoices cannot be silently edited
-  if (existing.status !== 'DRAFT' && !payload.allowStatusTransitionOnly) {
+  // A status change applies the status only, never other fields.
+  if (payload.allowStatusTransitionOnly) {
+    if (!STATUS_FLOW[existing.status]?.includes(payload.status)) {
+      throw new Error(`A ${existing.status} invoice cannot be changed to ${payload.status}.`);
+    }
+    const updated = { ...existing, status: payload.status, updatedAt: now };
+    if (payload.status === 'FINALIZED') updated.invoiceNumber = takeNextMockInvoiceNumber();
+    mockStore.invoices[index] = updated;
+    await saveLocalData();
+    return updated;
+  }
+
+  if (existing.status !== 'DRAFT') {
     throw new Error(
       'Finalized invoices cannot be modified directly. Duplicate the invoice to issue a corrected version.'
     );
@@ -129,16 +136,52 @@ export async function updateInvoice(id, payload) {
   const updated = rebuildInvoiceWithTotals({
     ...existing,
     ...payload,
-    updatedAt: new Date().toISOString(),
+    invoiceNumber: payload.status === 'FINALIZED' ? takeNextMockInvoiceNumber() : '',
+    updatedAt: now,
   });
   mockStore.invoices[index] = updated;
+  await saveLocalData();
   return updated;
 }
 
-export async function generateOrDownloadInvoicePdf(invoice, settings) {
-  const safeName = `${String(invoice.invoiceNumber || 'invoice').replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
-  const { useMockMode, baseUrl } = getApiConnectionState();
+// Payment is tracked apart from the status: paidAt is when it was marked paid, or null.
+export async function setInvoicePaid(id, paid) {
+  if (supabase) return updateRow(id, { paid_at: paid ? new Date().toISOString() : null });
 
+  await sleep(150);
+  const index = mockStore.invoices.findIndex((inv) => inv.id === id);
+  if (index === -1) throw new Error('Invoice not found.');
+  const existing = mockStore.invoices[index];
+  if (paid && !isIssued(existing)) {
+    throw new Error('Only finalized or sent invoices can be marked as paid.');
+  }
+  const now = new Date().toISOString();
+  const updated = { ...existing, paidAt: paid ? now : null, updatedAt: now };
+  mockStore.invoices[index] = updated;
+  await saveLocalData();
+  return updated;
+}
+
+// Only drafts can be deleted: they hold no invoice number, so no number goes missing.
+export async function deleteInvoice(id) {
+  if (supabase) {
+    const deleted = must(await supabase.from('invoices').delete().eq('id', id).select('id'));
+    if (!deleted.length) throw new Error('Only drafts can be deleted. Cancel a finalized invoice instead.');
+    return;
+  }
+
+  await sleep(150);
+  const index = mockStore.invoices.findIndex((inv) => inv.id === id);
+  if (index === -1) throw new Error('Invoice not found.');
+  if (mockStore.invoices[index].status !== 'DRAFT') {
+    throw new Error('Only drafts can be deleted. Cancel a finalized invoice instead.');
+  }
+  mockStore.invoices.splice(index, 1);
+  await saveLocalData();
+}
+
+export async function generateOrDownloadInvoicePdf(invoice, settings) {
+  const safeName = `${String(invoice.invoiceNumber || `draft_${invoice.id}`).replace(/[^a-zA-Z0-9_-]/g, '_')}.pdf`;
   if (Platform.OS === 'web') {
     const html = buildInvoicePdfHtml(invoice, settings);
     await Print.printAsync({ html });
@@ -146,21 +189,6 @@ export async function generateOrDownloadInvoicePdf(invoice, settings) {
   }
 
   const destFile = new File(Paths.document, safeName);
-
-  if (!useMockMode && baseUrl) {
-    let token = null;
-    try {
-      token = await SecureStore.getItemAsync(STORAGE_KEYS.AUTH_TOKEN);
-    } catch {
-      token = null;
-    }
-    const pdfUrl = `${baseUrl}${API_ENDPOINTS.INVOICES}/${invoice.id}/pdf`;
-    const downloaded = await File.downloadFileAsync(pdfUrl, destFile, {
-      idempotent: true,
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
-    return { uri: downloaded.uri, file: downloaded, fileName: safeName };
-  }
 
   const html = buildInvoicePdfHtml(invoice, settings);
   const { uri } = await Print.printToFileAsync({
@@ -184,7 +212,7 @@ export async function previewInvoicePdf(invoice, settings) {
   if (canPreview) {
     await result.file.preview({
       mimeType: 'application/pdf',
-      title: `Invoice ${invoice.invoiceNumber}`,
+      title: `Invoice ${invoice.invoiceNumber || 'Draft'}`,
     });
     return result;
   }
@@ -193,7 +221,7 @@ export async function previewInvoicePdf(invoice, settings) {
   if (await Sharing.isAvailableAsync()) {
     await Sharing.shareAsync(result.uri, {
       mimeType: 'application/pdf',
-      dialogTitle: `View Invoice ${invoice.invoiceNumber}`,
+      dialogTitle: `View Invoice ${invoice.invoiceNumber || 'Draft'}`,
       UTI: 'com.adobe.pdf',
     });
   }
@@ -211,7 +239,7 @@ export async function shareInvoicePdf(invoice, settings) {
 
   await Sharing.shareAsync(result.uri, {
     mimeType: 'application/pdf',
-    dialogTitle: `Share Invoice ${invoice.invoiceNumber}`,
+    dialogTitle: `Share Invoice ${invoice.invoiceNumber || 'Draft'}`,
     UTI: 'com.adobe.pdf',
   });
   return result;

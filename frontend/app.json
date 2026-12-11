@@ -12,9 +12,8 @@
     "android": {
       "package": "com.shreemaruti.invoices",
       "adaptiveIcon": {
-        "backgroundColor": "#173B78",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       }
     },
@@ -25,7 +24,22 @@
       "expo-secure-store",
       "expo-sharing",
       "@react-native-community/datetimepicker",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow $(PRODUCT_NAME) to use Face ID to unlock your invoices."
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 190,
+          "backgroundColor": "#173B78"
+        }
+      ],
+      "expo-status-bar"
     ],
     "extra": {
       "eas": {

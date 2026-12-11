@@ -1,7 +1,8 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radii, spacing } from '../../theme/tokens';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, radii, spacing, fonts } from '../../theme/tokens';
+import { Touchable } from './Touchable';
 
 export function AppInput({
   label,
@@ -10,6 +11,7 @@ export function AppInput({
   leftIcon,
   rightIcon,
   onPressRightIcon,
+  rightIconLabel,
   editable = true,
   multiline = false,
   style,
@@ -62,13 +64,15 @@ export function AppInput({
           {...rest}
         />
         {rightIcon ? (
-          <Pressable
+          <Touchable
             onPress={onPressRightIcon}
             style={styles.rightBtn}
             disabled={!onPressRightIcon}
+            accessibilityRole="button"
+            accessibilityLabel={rightIconLabel}
           >
             <MaterialCommunityIcons name={rightIcon} size={20} color={colors.secondaryText} />
-          </Pressable>
+          </Touchable>
         ) : null}
       </View>
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -81,8 +85,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   label: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: fonts.small,
+    fontWeight: fonts.semibold,
     color: colors.text,
     marginBottom: 6,
   },
@@ -120,7 +124,7 @@ const styles = StyleSheet.create({
   },
   input: {
     flex: 1,
-    fontSize: 14,
+    fontSize: fonts.body,
     color: colors.text,
     paddingVertical: 8,
   },
@@ -133,8 +137,8 @@ const styles = StyleSheet.create({
   },
   errorText: {
     marginTop: 4,
-    fontSize: 11,
+    fontSize: fonts.caption,
     color: colors.brandRed,
-    fontWeight: '500',
+    fontWeight: fonts.regular,
   },
 });

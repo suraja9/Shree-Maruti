@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
+import { getInvoiceTitle } from '../../utils/invoiceHtml';
 import { formatIndianNumber } from '../../utils/money';
 import { BrandLogo } from '../common/BrandLogo';
 
@@ -31,7 +32,7 @@ export function InvoicePreviewDocument({ invoice, settings }) {
       {/* HEADER */}
       <View style={styles.headerBox}>
         <View style={styles.banner}>
-          <Text style={styles.bannerText}>TAX INVOICE</Text>
+          <Text style={styles.bannerText}>{getInvoiceTitle(invoice?.status)}</Text>
         </View>
         <View style={styles.companyBlock}>
           <BrandLogo size="sm" style={styles.invoiceLogo} />
@@ -63,7 +64,7 @@ export function InvoicePreviewDocument({ invoice, settings }) {
           <Text style={styles.colHeading}>INVOICE DETAILS</Text>
           <View style={styles.kvRow}>
             <Text style={styles.kvLabel}>Invoice No:</Text>
-            <Text style={styles.kvVal}>{invoice.invoiceNumber}</Text>
+            <Text style={styles.kvVal}>{invoice.invoiceNumber || 'DRAFT'}</Text>
           </View>
           <View style={styles.kvRow}>
             <Text style={styles.kvLabel}>Dated:</Text>
@@ -199,7 +200,8 @@ export function InvoicePreviewDocument({ invoice, settings }) {
 
       <View style={styles.footerMeta}>
         <Text style={styles.footerText}>
-          {businessTitle} — Tax Invoice ({invoice.invoiceNumber})
+          {businessTitle} — {getInvoiceTitle(invoice?.status)}
+          {invoice.invoiceNumber ? ` (${invoice.invoiceNumber})` : ''}
         </Text>
         <Text style={styles.footerText}>Page 1 of 1</Text>
       </View>
