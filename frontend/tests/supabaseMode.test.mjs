@@ -11,6 +11,7 @@ globalThis.fakeDb = await startDatabase();
 await addUser(fakeDb, 'owner@shreemaruti.example', 'owner-pass');
 await addUser(fakeDb, 'staff@shreemaruti.example', 'staff-pass');
 const leaverId = await addUser(fakeDb, 'leaver@shreemaruti.example', 'leaver-pass');
+await fakeDb.query('update public.profiles set active = true'); // the owner switches staff on
 
 register('./stubs.mjs', import.meta.url);
 const load = (path) => import(new URL(`../src/${path}`, import.meta.url).href);

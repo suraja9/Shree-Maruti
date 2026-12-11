@@ -1,6 +1,7 @@
 -- Shree Maruti database for Supabase.
 -- Run once: Supabase Dashboard > SQL Editor > New query > paste this whole file > Run.
--- The first account added under Authentication > Users becomes the owner; every later one is staff.
+-- The first account added under Authentication > Users becomes the owner; every later one is staff
+-- and starts switched off: the owner sets its active to true in Table Editor > profiles.
 -- Tested by frontend/tests/database.test.mjs.
 
 -- People who can sign in ------------------------------------------------------------------
@@ -15,12 +16,17 @@ create table public.profiles (
 
 create function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare
+  first_account boolean := not exists (select 1 from public.profiles where role = 'owner');
 begin
-  insert into public.profiles (id, name, role)
+  -- Later accounts start switched off until the owner switches them on, so an account a
+  -- stranger makes (if public sign-up was left on) sees nothing.
+  insert into public.profiles (id, name, role, active)
   values (
     new.id,
     coalesce(nullif(new.raw_user_meta_data ->> 'name', ''), split_part(new.email, '@', 1)),
-    case when exists (select 1 from public.profiles where role = 'owner') then 'staff' else 'owner' end
+    case when first_account then 'owner' else 'staff' end,
+    first_account
   );
   return new;
 end $$;

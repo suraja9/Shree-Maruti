@@ -15,6 +15,7 @@ const db = await startDatabase();
 const owner = await addUser(db, 'owner@shreemaruti.example'); // the first account is the owner
 const staff = await addUser(db, 'staff@shreemaruti.example');
 const leaver = await addUser(db, 'leaver@shreemaruti.example');
+await db.query('update public.profiles set active = true'); // the owner switches staff on
 const ANON = null;
 const as = (user, sql, params) => runAs(db, user, sql, params);
 const param = (v) => (v !== null && typeof v === 'object' ? JSON.stringify(v) : v);
@@ -187,4 +188,16 @@ test('the change log says who did what, and only the owner reads it', async () =
     { user_id: staff, action: 'INSERT', status: 'FINALIZED' },
     { user_id: staff, action: 'UPDATE', status: 'SENT' },
   ]);
+});
+
+test('a new account starts switched off and sees nothing until the owner switches it on', async () => {
+  const newcomer = await addUser(db, 'newcomer@shreemaruti.example');
+  const profile = (await db.query('select role, active from public.profiles where id = $1', [newcomer])).rows[0];
+  assert.equal(profile.role, 'staff');
+  assert.equal(profile.active, false);
+  assert.equal((await as(newcomer, 'select id from public.invoices')).length, 0);
+  await assert.rejects(newInvoice('DRAFT', {}, newcomer), /not active|row-level security/);
+
+  await db.query('update public.profiles set active = true where id = $1', [newcomer]);
+  assert.ok((await as(newcomer, 'select id from public.invoices')).length > 0);
 });

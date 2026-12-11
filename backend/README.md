@@ -15,10 +15,14 @@ Without Supabase the app still works, but on one phone only, with its data saved
    and press **Run**. It should finish with "Success".
 3. **Close public sign-up.** Under **Authentication**, find the sign-in settings and turn off
    **Allow new users to sign up**. Only the owner adds people.
+   - If it is ever left on, a stranger's new account still starts switched off (step 5) and sees
+     nothing.
 4. **Add the owner first.** Open **Authentication > Users > Add user > Create new user**.
    - Enter the owner's email and a password, and tick **Auto Confirm User**.
    - The first account ever added becomes the **owner**.
-5. **Add each staff member** the same way. Every later account is **staff**.
+5. **Add each staff member** the same way. Every later account is **staff** and starts switched
+   off: in **Table Editor > profiles**, set its `active` to `true`. Until then the app tells them
+   the account is switched off.
 6. **Copy the two keys.** Under **Project Settings > API Keys**, copy:
    - the **Project URL**, which looks like `https://abcd1234.supabase.co`;
    - the **publishable key**, which starts with `sb_publishable_`.
