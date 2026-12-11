@@ -129,6 +129,8 @@ test('an issued invoice is never edited, only sent, cancelled by the owner, or p
   const issued = await newInvoice('FINALIZED');
   const paid = await update(staff, 'invoices', issued.id, { paid_at: '2001-01-01T00:00:00Z' });
   assert.ok(Date.now() - Date.parse(paid.paid_at) < 60000, 'the database writes the time it was marked paid');
+  const backdated = await update(staff, 'invoices', issued.id, { paid_at: '2001-01-01T00:00:00Z' });
+  assert.equal(backdated.paid_at, paid.paid_at, 'a paid date cannot be rewritten');
   assert.equal((await update(staff, 'invoices', issued.id, { paid_at: null })).paid_at, null);
 });
 

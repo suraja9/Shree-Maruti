@@ -229,6 +229,8 @@ begin
     if new.status = 'FINALIZED' then
       new.invoice_number := public.take_invoice_number();
     end if;
+  elsif new.paid_at is not null and old.paid_at is not null then
+    new.paid_at := old.paid_at; -- once paid, the date can be cleared but never rewritten
   elsif new.paid_at is not null and old.paid_at is null then
     if new.status not in ('FINALIZED', 'SENT') then
       raise exception 'Only finalized or sent invoices can be marked as paid.';
