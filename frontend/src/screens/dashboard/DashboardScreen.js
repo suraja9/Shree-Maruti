@@ -24,6 +24,7 @@ import { getDashboardSummary } from '../../services/reports/reportsService';
 import { colors, radii, shadows, spacing, fonts, motion } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
 import { placeFromAddress } from '../../utils/validators';
+import { DEFAULT_COMPANY_SETTINGS } from '../../constants/branding';
 import { LIGHT_RIPPLE, Touchable } from '../../components/common/Touchable';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -88,9 +89,16 @@ export function DashboardScreen({ navigation }) {
   const recentInvoices = data?.recentInvoices || [];
   const businessName = settings?.company?.businessName || 'SHREE MARUTI';
   const place = placeFromAddress(settings?.company?.address);
-  // Indian bank account numbers are 9 to 18 digits.
-  // Only the owner can change Settings, so only the owner is asked to.
-  const needsBankSetup = isOwner && !/^\d{9,18}$/.test(String(settings?.bank?.accountNumber || '').replace(/\s/g, ''));
+  // Sample details still in Settings (they print on every invoice). Indian bank account numbers
+  // are 9 to 18 digits. Only the owner can change Settings, so only the owner is asked to.
+  const sampleDetails = isOwner
+    ? [
+        !/^\d{9,18}$/.test(String(settings?.bank?.accountNumber || '').replace(/\s/g, '')) && 'bank account number',
+        settings?.company?.phone === DEFAULT_COMPANY_SETTINGS.phone && 'phone',
+        settings?.company?.email === DEFAULT_COMPANY_SETTINGS.email && 'email',
+      ].filter(Boolean)
+    : [];
+  const sampleList = sampleDetails.join(', ').replace(/, ([^,]*)$/, ' and $1');
 
   return (
     <View style={styles.screen}>
@@ -238,16 +246,15 @@ export function DashboardScreen({ navigation }) {
                 ) : null}
               </View>
 
-              {/* The default account number is a masked placeholder; it is printed on every invoice. */}
-              {needsBankSetup ? (
+              {sampleDetails.length ? (
                 <Touchable
                   style={styles.setupBanner}
                   onPress={() => navigation.navigate('Settings')}
                 >
-                  <MaterialCommunityIcons name="bank-outline" size={18} color={colors.warning} />
+                  <MaterialCommunityIcons name="alert-circle-outline" size={18} color={colors.warning} />
                   <Text style={styles.setupBannerText}>
-                    Finish setup: enter your real bank account number in Settings. It is printed on
-                    every invoice.
+                    Finish setup: enter your real {sampleList} in Settings.{' '}
+                    {sampleDetails.length > 1 ? 'They are' : 'It is'} printed on every invoice.
                   </Text>
                   <MaterialCommunityIcons name="chevron-right" size={18} color={colors.warning} />
                 </Touchable>
