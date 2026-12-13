@@ -1,0 +1,181 @@
+import { formatIndianNumber } from './money';
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function fmtAmount(value) {
+  return formatIndianNumber(Number(value) || 0, 2);
+}
+
+export function buildPrintableInvoiceHtml(invoice, settings, logoUrl = '/shree-maruti-logo.png') {
+  const company = settings?.company || {};
+  const bank = settings?.bank || {};
+
+  const businessTitle = company.businessName || 'SHREE MARUTI';
+  const partnerTitle = company.channelPartner || '';
+  const headingLine =
+    partnerTitle && partnerTitle.toUpperCase() !== businessTitle.toUpperCase()
+      ? `${businessTitle} : ${partnerTitle}`
+      : businessTitle;
+
+  const shipments = Array.isArray(invoice.shipments) ? invoice.shipments : [];
+  const shipmentRowsHtml =
+    shipments.length > 0
+      ? shipments
+          .map(
+            (s, idx) => `
+          <tr>
+            <td class="center">${escapeHtml(s.serialNumber ?? idx + 1)}</td>
+            <td class="center nowrap">${escapeHtml(s.date)}</td>
+            <td class="nowrap">${escapeHtml(s.docketNumber)}</td>
+            <td class="center">${escapeHtml(s.weight)}</td>
+            <td>${escapeHtml(s.destination)}</td>
+            <td class="center">${escapeHtml(s.mode)}</td>
+            <td class="center nowrap">${escapeHtml(s.remarks)}</td>
+            <td class="right nowrap">${escapeHtml(fmtAmount(s.amount))}</td>
+          </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="8" class="center muted">No shipment entries added.</td></tr>`;
+
+  const taxRowsHtml =
+    invoice.taxMode === 'IGST'
+      ? `
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">ADD IGST @ ${escapeHtml(invoice.igstRate)}%</td>
+          <td class="right strong nowrap">${escapeHtml(fmtAmount(invoice.igstAmount))}</td>
+        </tr>`
+      : `
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">ADD CGST @ ${escapeHtml(invoice.cgstRate)}%</td>
+          <td class="right strong nowrap">${escapeHtml(fmtAmount(invoice.cgstAmount))}</td>
+        </tr>
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">ADD SGST @ ${escapeHtml(invoice.sgstRate)}%</td>
+          <td class="right strong nowrap">${escapeHtml(fmtAmount(invoice.sgstAmount))}</td>
+        </tr>`;
+
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Tax Invoice - ${escapeHtml(invoice.invoiceNumber)}</title>
+  <style>
+    @page { size: A4; margin: 12mm; }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 16px; font-family: Arial, Helvetica, sans-serif; color: #1E293B; font-size: 11px; line-height: 1.4; background: #FFFFFF; }
+    .header-box { border: 1px solid #CBD5E1; margin-bottom: 14px; }
+    .banner { background: #173B78; color: #FFFFFF; text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 1px; padding: 10px 14px; }
+    .company-block { text-align: center; padding: 12px 16px 14px; }
+    .company-logo { height: 38px; width: auto; display: block; margin: 0 auto 6px; }
+    .company-heading { font-size: 13px; font-weight: 700; color: #0F172A; text-transform: uppercase; margin-bottom: 4px; }
+    .company-address { font-size: 10px; color: #334155; text-transform: uppercase; margin-bottom: 3px; }
+    .company-tax { font-size: 10.5px; font-weight: 700; color: #1E293B; }
+    .info-grid { display: table; width: 100%; border: 1px solid #CBD5E1; border-collapse: collapse; margin-bottom: 14px; background: #F8FAFC; }
+    .info-col { display: table-cell; width: 50%; padding: 11px 14px; vertical-align: top; }
+    .info-col-left { border-right: 1px solid #CBD5E1; }
+    .col-heading { font-size: 10px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.4px; margin-bottom: 6px; }
+    .cust-name { font-size: 11.5px; font-weight: 700; color: #0F172A; margin-bottom: 3px; }
+    .cust-line { font-size: 10px; color: #334155; margin-bottom: 2px; }
+    .kv-table { width: 100%; border-collapse: collapse; }
+    .kv-table td { border: none; padding: 3px 0; font-size: 10px; }
+    .kv-label { color: #475569; }
+    .kv-val { text-align: right; font-weight: 700; color: #0F172A; }
+    .main-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 14px; }
+    .main-table th { background: #173B78; color: #FFFFFF; font-size: 9.5px; font-weight: 700; text-transform: uppercase; padding: 8px 6px; border: 1px solid #173B78; }
+    .main-table td { border: 1px solid #CBD5E1; padding: 6px; font-size: 10px; color: #1E293B; }
+    .summary-row td { background: #FFFFFF; padding: 6.5px 8px; font-size: 10.5px; }
+    .grand-total-row td { background: #F1F5F9; padding: 7.5px 8px; font-size: 11px; font-weight: 700; color: #0F172A; }
+    .center { text-align: center; } .right { text-align: right; } .left { text-align: left; } .strong { font-weight: 700; } .nowrap { white-space: nowrap; }
+    .muted { color: #64748B; font-style: italic; padding: 12px; }
+    .bottom-grid { display: table; width: 100%; border: 1px solid #CBD5E1; border-collapse: collapse; margin-bottom: 16px; }
+    .bank-col { display: table-cell; width: 56%; padding: 11px 14px; border-right: 1px solid #CBD5E1; vertical-align: top; background: #F8FAFC; }
+    .sign-col { display: table-cell; width: 44%; padding: 14px; vertical-align: middle; text-align: center; }
+    .bank-title { font-size: 10px; font-weight: 700; color: #173B78; text-transform: uppercase; margin-bottom: 6px; }
+    .bank-table { width: 100%; border-collapse: collapse; }
+    .bank-table td { border: none; padding: 2px 0; font-size: 10px; }
+    .bank-lbl { width: 110px; font-weight: 700; color: #334155; }
+    .bank-note { margin-top: 8px; font-size: 9px; color: #475569; }
+    .for-company { font-size: 11px; font-weight: 700; color: #0F172A; margin-bottom: 54px; }
+    .auth-sign { font-size: 11px; font-weight: 700; color: #1E293B; }
+    .footer-meta { display: table; width: 100%; border-top: 1px solid #E2E8F0; padding-top: 8px; font-size: 9.5px; color: #64748B; }
+    .footer-left { display: table-cell; text-align: left; } .footer-right { display: table-cell; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="header-box">
+    <div class="banner">TAX INVOICE</div>
+    <div class="company-block">
+      <img src="${escapeHtml(logoUrl)}" alt="Shree Maruti" class="company-logo" />
+      <div class="company-heading">${escapeHtml(headingLine)}</div>
+      <div class="company-address">${escapeHtml(company.address)}</div>
+      <div class="company-tax">GSTIN No: ${escapeHtml(company.gstin)} &nbsp;|&nbsp; Company's PAN: ${escapeHtml(company.pan)}</div>
+    </div>
+  </div>
+  <div class="info-grid">
+    <div class="info-col info-col-left">
+      <div class="col-heading">BILL TO</div>
+      <div class="cust-name">${escapeHtml(invoice.customerName)}</div>
+      <div class="cust-line">${escapeHtml(invoice.customerAddress)}</div>
+      <div class="cust-line"><strong>GSTIN:</strong> ${escapeHtml(invoice.customerGstin || 'N/A')}</div>
+      <div class="cust-line"><strong>Place of Supply:</strong> ${escapeHtml(invoice.placeOfSupply)}</div>
+    </div>
+    <div class="info-col">
+      <div class="col-heading">INVOICE DETAILS</div>
+      <table class="kv-table">
+        <tr><td class="kv-label">Invoice No:</td><td class="kv-val">${escapeHtml(invoice.invoiceNumber)}</td></tr>
+        <tr><td class="kv-label">Dated:</td><td class="kv-val">${escapeHtml(invoice.invoiceDate)}</td></tr>
+        <tr><td class="kv-label">HSN/SAC Code:</td><td class="kv-val">${escapeHtml(invoice.hsnSac)}</td></tr>
+      </table>
+    </div>
+  </div>
+  <table class="main-table">
+    <colgroup>
+      <col style="width: 6%;" /><col style="width: 13%;" /><col style="width: 19%;" /><col style="width: 8%;" />
+      <col style="width: 16%;" /><col style="width: 11%;" /><col style="width: 13%;" /><col style="width: 14%;" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th class="center">SL.<br/>NO.</th><th class="center">DATE</th><th class="left">DOCKET NO.</th>
+        <th class="center">WEIGHT</th><th class="left">DEST</th><th class="center">MODE</th>
+        <th class="center">REMARKS</th><th class="right">AMOUNT (&#8377;)</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${shipmentRowsHtml}
+      <tr class="summary-row"><td colspan="7" class="center strong">Taxable Value</td><td class="right strong nowrap">${escapeHtml(fmtAmount(invoice.taxableValue))}</td></tr>
+      ${taxRowsHtml}
+      <tr class="grand-total-row"><td colspan="7" class="right strong">Total</td><td class="right strong nowrap">${escapeHtml(fmtAmount(invoice.grandTotal))}</td></tr>
+    </tbody>
+  </table>
+  <div class="bottom-grid">
+    <div class="bank-col">
+      <div class="bank-title">BANK ACCOUNT DETAILS</div>
+      <table class="bank-table">
+        <tr><td class="bank-lbl">Account Name:</td><td>${escapeHtml(bank.accountName)}</td></tr>
+        <tr><td class="bank-lbl">Bank Name:</td><td>${escapeHtml(bank.bankName)}</td></tr>
+        <tr><td class="bank-lbl">Branch:</td><td>${escapeHtml(bank.branch)}</td></tr>
+        <tr><td class="bank-lbl">Account No:</td><td>${escapeHtml(bank.accountNumber)}</td></tr>
+        <tr><td class="bank-lbl">IFSC Code:</td><td>${escapeHtml(bank.ifsc)}</td></tr>
+        <tr><td class="bank-lbl">Company's PAN:</td><td>${escapeHtml(company.pan)}</td></tr>
+      </table>
+      <div class="bank-note">Note: Please make cheques in favor of "${escapeHtml(bank.accountName || businessTitle)}".</div>
+    </div>
+    <div class="sign-col">
+      <div class="for-company">For ${escapeHtml(businessTitle)}</div>
+      <div class="auth-sign">Authorised Signatory</div>
+    </div>
+  </div>
+  <div class="footer-meta">
+    <div class="footer-left">${escapeHtml(businessTitle)} &mdash; Tax Invoice (${escapeHtml(invoice.invoiceNumber)})</div>
+    <div class="footer-right">Page 1 of 1</div>
+  </div>
+</body>
+</html>`;
+}

@@ -1,26 +1,38 @@
 # Shree-Maruti
 
-React Native (Expo) Android Invoice Management Application for **Shree Maruti** (`frontend/`), plus starter Node.js Express backend (`backend/`).
+Multi-platform repository sharing one **Node.js (Express)** backend across a **Next.js** web frontend and a **React Native (Expo)** Android app.
 
-## Features (`frontend/`)
-- Animated startup truck loader (`0%`–`100%`) and Shree Maruti branded login
-- Business dashboard with invoiced revenue KPIs, SVG charts, and recent invoices
-- Dynamic multi-shipment invoice creation with precise paise GST math (CGST/SGST & IGST), preview, draft editing, and invoice duplication
-- Searchable invoice history, PDF generation/download (`expo-print` / `expo-file-system`), and native Android sharing (`expo-sharing`)
-- Customer management (GSTIN validation, active/inactive status)
-- Financial & GST reports with PDF and Excel-compatible CSV export
-- Configurable Company, Bank, Invoice Tax, and Hostinger backend URL settings
+## Project Structure
+- `backend/` — Shared Node.js + Express API server (`http://localhost:3000`, `GET /api/health`, `GET/POST /api/items`, `DELETE /api/items/:id`)
+- `frontend/` — Next.js web frontend (`http://localhost:3001`, configured via `NEXT_PUBLIC_API_URL`)
+- `appfrontend/` — React Native (Expo Go / EAS APK) Android app (configured via `EXPO_PUBLIC_API_URL` or in-app Settings)
 
-## Run Frontend Locally
+## Run Locally
+
+### 1. Start the Shared Backend (`backend/`)
+```bash
+cd backend
+npm install
+npm run dev
+```
+
+### 2. Start the Next.js Web Frontend (`frontend/`)
 ```bash
 cd frontend
+npm install
+npm run dev
+```
+Open http://localhost:3001 (connects to `NEXT_PUBLIC_API_URL`, default `http://localhost:3000`).
+
+### 3. Start the Mobile App (`appfrontend/`)
+```bash
+cd appfrontend
 npm install
 npx expo start
 ```
 
 ## Build Android APK (EAS)
-`frontend/app.json` (`com.shreemaruti.invoices`) and `frontend/eas.json` (`preview` profile with `buildType: "apk"`) are configured:
 ```bash
-cd frontend
+cd appfrontend
 npx eas-cli@latest build -p android --profile preview
 ```
