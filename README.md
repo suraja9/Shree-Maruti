@@ -36,3 +36,10 @@ npx expo start
 cd appfrontend
 npx eas-cli@latest build -p android --profile preview
 ```
+
+## Host Web Frontend on Netlify (`frontend/`)
+The Next.js web frontend is configured for static export (`output: 'export'` → `frontend/out`) with `netlify.toml` ready at both the repository root and `frontend/`:
+1. **Git Deploy**: Connect this repository on Netlify (it automatically uses `base = "frontend"`, `command = "npm run build"`, `publish = "out"`).
+2. **Manual / Drag & Drop**: Run `npm run build` inside `frontend/` and upload `frontend/out/`.
+3. **Backend URL**: In Netlify **Site configuration → Environment variables**, set `NEXT_PUBLIC_API_URL` to your hosted backend URL (e.g. `https://api.yourdomain.com`).
+
