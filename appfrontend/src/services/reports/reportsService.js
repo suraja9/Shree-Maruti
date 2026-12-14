@@ -51,6 +51,10 @@ export async function getReportsData({ fromDate = null, toDate = null } = {}) {
   let sgstPaise = 0;
   let igstPaise = 0;
   let grandTotalPaise = 0;
+  let paidAmountPaise = 0;
+  let unpaidAmountPaise = 0;
+  let paidCount = 0;
+  let unpaidCount = 0;
   const customerMap = {};
   const yearlyMap = {};
 
@@ -66,6 +70,14 @@ export async function getReportsData({ fromDate = null, toDate = null } = {}) {
     sgstPaise += sP;
     igstPaise += iP;
     grandTotalPaise += gP;
+
+    if (inv.paymentStatus === 'PAID') {
+      paidAmountPaise += gP;
+      paidCount += 1;
+    } else {
+      unpaidAmountPaise += gP;
+      unpaidCount += 1;
+    }
 
     const cust = inv.customerName || 'Unknown';
     if (!customerMap[cust]) {
@@ -99,18 +111,23 @@ export async function getReportsData({ fromDate = null, toDate = null } = {}) {
       igstAmount: fromPaise(igstPaise),
       totalGstAmount: fromPaise(cgstPaise + sgstPaise + igstPaise),
       totalInvoicedAmount: fromPaise(grandTotalPaise),
+      paidAmount: fromPaise(paidAmountPaise),
+      unpaidAmount: fromPaise(unpaidAmountPaise),
+      paidCount,
+      unpaidCount,
     },
     invoices: filteredInvoices,
   };
 }
 
 export async function exportReportCsv(reportData) {
-  const header = ['Invoice No', 'Date', 'Customer', 'Status', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total'];
+  const header = ['Invoice No', 'Date', 'Customer', 'Status', 'Payment Status', 'Taxable', 'CGST', 'SGST', 'IGST', 'Total'];
   const rows = (reportData.invoices || []).map((inv) => [
     inv.invoiceNumber,
     inv.invoiceDate,
     `"${String(inv.customerName || '').replace(/"/g, '""')}"`,
     inv.status,
+    inv.paymentStatus === 'PAID' ? 'Paid' : 'Not Paid',
     inv.taxableValue,
     inv.cgstAmount,
     inv.sgstAmount,

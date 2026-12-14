@@ -6,6 +6,7 @@ import { getMonthKey, getMonthLabel, parseDDMMYYYY } from '@/lib/date';
 import { formatINR } from '@/lib/money';
 import { Icon } from './Icons';
 import { InvoiceDocument, openPrintableInvoice } from './InvoiceDocument';
+import { PaymentConfirmModal } from './PaymentConfirmModal';
 import { StatusBadge } from './StatusBadge';
 
 const STATUS_TABS = ['ALL', 'FINALIZED', 'SENT', 'DRAFT', 'CANCELLED'];
@@ -20,7 +21,9 @@ export function InvoicesView({
   const { invoices, settings, saveInvoice } = useWebApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [paymentFilter, setPaymentFilter] = useState('ALL');
   const [monthFilter, setMonthFilter] = useState('ALL');
+  const [confirmInvoice, setConfirmInvoice] = useState(null);
 
   const selectedInvoice = useMemo(
     () => invoices.find((inv) => inv.id === selectedInvoiceId) || null,
@@ -47,6 +50,12 @@ export function InvoicesView({
     return [...invoices]
       .filter((inv) => {
         if (statusFilter !== 'ALL' && inv.status !== statusFilter) return false;
+        if (
+          paymentFilter !== 'ALL' &&
+          (inv.paymentStatus || 'UNPAID') !== paymentFilter
+        ) {
+          return false;
+        }
         if (monthFilter !== 'ALL' && getMonthKey(inv.invoiceDate) !== monthFilter) {
           return false;
         }
@@ -59,7 +68,22 @@ export function InvoicesView({
         return true;
       })
       .sort((a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate));
-  }, [invoices, search, statusFilter, monthFilter]);
+  }, [invoices, search, statusFilter, paymentFilter, monthFilter]);
+
+  const handleConfirmPayment = () => {
+    if (!confirmInvoice) return;
+    const inv = confirmInvoice;
+    const nextPaymentStatus = inv.paymentStatus === 'PAID' ? 'UNPAID' : 'PAID';
+    saveInvoice(
+      {
+        paymentStatus: nextPaymentStatus,
+        paidAt: nextPaymentStatus === 'PAID' ? new Date().toISOString() : null,
+        allowStatusTransitionOnly: true,
+      },
+      inv.id
+    );
+    setConfirmInvoice(null);
+  };
 
   if (selectedInvoice) {
     return (
@@ -127,8 +151,48 @@ export function InvoicesView({
                 Mark as Sent
               </button>
             ) : null}
+
+            {selectedInvoice.status !== 'CANCELLED' ? (
+              <button
+                type="button"
+                onClick={() => setConfirmInvoice(selectedInvoice)}
+                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
+                  selectedInvoice.paymentStatus === 'PAID'
+                    ? 'bg-[#D7192D] hover:bg-[#b51424]'
+                    : 'bg-[#16804A] hover:bg-[#11653a]'
+                }`}
+              >
+                <Icon name="check" className="h-3.5 w-3.5" />
+                <span>
+                  {selectedInvoice.paymentStatus === 'PAID'
+                    ? 'Mark as Not Paid'
+                    : 'Mark as Paid'}
+                </span>
+              </button>
+            ) : null}
           </div>
         </div>
+
+        {selectedInvoice.status !== 'CANCELLED' ? (
+          <div
+            className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+              selectedInvoice.paymentStatus === 'PAID'
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-red-200 bg-red-50 text-[#991B1B]'
+            }`}
+          >
+            <div>
+              <strong>Payment Status:</strong>{' '}
+              {selectedInvoice.paymentStatus === 'PAID' ? 'Paid' : 'Not Paid'}
+              {selectedInvoice.paymentStatus === 'PAID' && selectedInvoice.paidAt
+                ? ` — marked paid on ${new Date(
+                    selectedInvoice.paidAt
+                  ).toLocaleDateString('en-IN')}`
+                : ' — awaiting payment from customer.'}
+            </div>
+            <StatusBadge status={selectedInvoice.paymentStatus || 'UNPAID'} />
+          </div>
+        ) : null}
 
         {selectedInvoice.status !== 'DRAFT' ? (
           <div className="rounded-xl border border-[#173B78]/15 bg-[#EBF0F8] px-4 py-2.5 text-xs font-medium text-[#173B78]">
@@ -137,6 +201,12 @@ export function InvoicesView({
         ) : null}
 
         <InvoiceDocument invoice={selectedInvoice} settings={settings} />
+
+        <PaymentConfirmModal
+          invoice={confirmInvoice}
+          onCancel={() => setConfirmInvoice(null)}
+          onConfirm={handleConfirmPayment}
+        />
       </div>
     );
   }
@@ -159,6 +229,15 @@ export function InvoicesView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={paymentFilter}
+              onChange={(e) => setPaymentFilter(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
+            >
+              <option value="ALL">All Payments</option>
+              <option value="PAID">Paid</option>
+              <option value="UNPAID">Not Paid</option>
+            </select>
             <select
               value={monthFilter}
               onChange={(e) => setMonthFilter(e.target.value)}
@@ -213,6 +292,7 @@ export function InvoicesView({
                 <th className="px-4 py-3 font-bold">Date</th>
                 <th className="px-4 py-3 text-right font-bold">Taxable</th>
                 <th className="px-4 py-3 text-right font-bold">Total</th>
+                <th className="px-4 py-3 text-center font-bold">Payment</th>
                 <th className="px-4 py-3 text-center font-bold">Status</th>
                 <th className="px-4 py-3 text-right font-bold">Actions</th>
               </tr>
@@ -220,7 +300,7 @@ export function InvoicesView({
             <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                  <td colSpan={8} className="px-4 py-10 text-center text-slate-500">
                     No matching invoices found.
                   </td>
                 </tr>
@@ -243,7 +323,15 @@ export function InvoicesView({
                       </p>
                     </td>
                     <td className="px-4 py-3 whitespace-nowrap text-slate-600">
-                      {inv.invoiceDate}
+                      <p>{inv.invoiceDate}</p>
+                      {inv.billingPeriodFrom || inv.billingPeriodTo ? (
+                        <p className="text-[10px] text-slate-400">
+                          Period:{' '}
+                          {inv.billingPeriodFrom && inv.billingPeriodTo
+                            ? `${inv.billingPeriodFrom} – ${inv.billingPeriodTo}`
+                            : inv.billingPeriodFrom || inv.billingPeriodTo}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="tabular-nums px-4 py-3 text-right text-slate-700 whitespace-nowrap">
                       {formatINR(inv.taxableValue)}
@@ -252,30 +340,38 @@ export function InvoicesView({
                       {formatINR(inv.grandTotal)}
                     </td>
                     <td className="px-4 py-3 text-center">
+                      {inv.status === 'CANCELLED' ? (
+                        <span className="text-slate-400">—</span>
+                      ) : (
+                        <StatusBadge status={inv.paymentStatus || 'UNPAID'} />
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
                       <StatusBadge status={inv.status} />
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex gap-1.5">
+                        {inv.status !== 'CANCELLED' ? (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmInvoice(inv)}
+                            className={`rounded-lg px-2.5 py-1.5 font-semibold ${
+                              inv.paymentStatus === 'PAID'
+                                ? 'bg-red-50 text-[#D7192D] hover:bg-red-100'
+                                : 'bg-emerald-50 text-[#16804A] hover:bg-emerald-100'
+                            }`}
+                          >
+                            {inv.paymentStatus === 'PAID'
+                              ? 'Mark Not Paid'
+                              : 'Mark Paid'}
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => onSelectInvoice(inv.id)}
                           className="rounded-lg bg-[#EBF0F8] px-2.5 py-1.5 font-semibold text-[#173B78] hover:bg-[#dce5f4]"
                         >
                           View
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openPrintableInvoice(inv, settings)}
-                          className="rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-200"
-                        >
-                          PDF
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => onDuplicate(inv)}
-                          className="rounded-lg bg-slate-100 px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-200"
-                        >
-                          Duplicate
                         </button>
                         {inv.status === 'DRAFT' ? (
                           <button
@@ -295,6 +391,12 @@ export function InvoicesView({
           </table>
         </div>
       </div>
+
+      <PaymentConfirmModal
+        invoice={confirmInvoice}
+        onCancel={() => setConfirmInvoice(null)}
+        onConfirm={handleConfirmPayment}
+      />
     </div>
   );
 }

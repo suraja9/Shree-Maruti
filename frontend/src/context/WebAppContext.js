@@ -1,12 +1,30 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { fetchHealth } from '@/lib/api';
-import { DEFAULT_SETTINGS, INITIAL_CUSTOMERS, INITIAL_INVOICES } from '@/lib/mockData';
+import {
+  createV1Customer,
+  createV1Invoice,
+  createV1LedgerPayment,
+  deleteV1LedgerPayment,
+  fetchHealth,
+  fetchV1Customers,
+  fetchV1Invoices,
+  fetchV1LedgerPayments,
+  fetchV1Settings,
+  updateV1Customer,
+  updateV1Invoice,
+  updateV1Settings,
+} from '@/lib/api';
+import {
+  DEFAULT_SETTINGS,
+  INITIAL_CUSTOMERS,
+  INITIAL_INVOICES,
+  INITIAL_LEDGER_PAYMENTS,
+} from '@/lib/mockData';
 import { rebuildInvoice } from '@/lib/analytics';
 import { formatInvoiceNumber } from '@/lib/validators';
 
-const STORAGE_KEY = 'shree_maruti_web_state_v1';
+const STORAGE_KEY = 'shree_maruti_web_state_v2';
 
 const WebAppContext = createContext(null);
 
@@ -26,6 +44,7 @@ export function WebAppProvider({ children }) {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [customers, setCustomers] = useState(INITIAL_CUSTOMERS);
   const [invoices, setInvoices] = useState(INITIAL_INVOICES);
+  const [ledgerPayments, setLedgerPayments] = useState(INITIAL_LEDGER_PAYMENTS);
   const [backendStatus, setBackendStatus] = useState({
     state: 'checking', // 'checking' | 'connected' | 'offline'
     health: null,
@@ -48,7 +67,18 @@ export function WebAppProvider({ children }) {
           });
         }
         if (Array.isArray(saved.customers)) setCustomers(saved.customers);
-        if (Array.isArray(saved.invoices)) setInvoices(saved.invoices);
+        if (Array.isArray(saved.invoices)) {
+          setInvoices(
+            saved.invoices.map((inv) => ({
+              ...inv,
+              paymentStatus: inv.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
+              paidAt: inv.paymentStatus === 'PAID' ? inv.paidAt || null : null,
+            }))
+          );
+        }
+        if (Array.isArray(saved.ledgerPayments)) {
+          setLedgerPayments(saved.ledgerPayments);
+        }
       }
       setHydrated(true);
     }, 0);
@@ -60,12 +90,47 @@ export function WebAppProvider({ children }) {
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ user, settings, customers, invoices })
+        JSON.stringify({ user, settings, customers, invoices, ledgerPayments })
       );
     } catch {
       // ignore quota errors
     }
-  }, [hydrated, user, settings, customers, invoices]);
+  }, [hydrated, user, settings, customers, invoices, ledgerPayments]);
+
+  const syncFromBackend = useCallback(async (targetUrl) => {
+    const [settingsRes, customersRes, invoicesRes, paymentsRes] = await Promise.all([
+      fetchV1Settings(targetUrl),
+      fetchV1Customers(targetUrl),
+      fetchV1Invoices(targetUrl),
+      fetchV1LedgerPayments(targetUrl),
+    ]);
+
+    if (settingsRes?.settings) {
+      setSettings((prev) => ({
+        ...DEFAULT_SETTINGS,
+        ...prev,
+        company: { ...DEFAULT_SETTINGS.company, ...(settingsRes.settings.company || {}) },
+        bank: { ...DEFAULT_SETTINGS.bank, ...(settingsRes.settings.bank || {}) },
+        invoice: { ...DEFAULT_SETTINGS.invoice, ...(settingsRes.settings.invoice || {}) },
+        apiConfig: { ...DEFAULT_SETTINGS.apiConfig, ...(prev.apiConfig || {}) },
+      }));
+    }
+    if (Array.isArray(customersRes?.customers)) {
+      setCustomers(customersRes.customers);
+    }
+    if (Array.isArray(invoicesRes?.invoices)) {
+      setInvoices(
+        invoicesRes.invoices.map((inv) => ({
+          ...inv,
+          paymentStatus: inv.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
+          paidAt: inv.paymentStatus === 'PAID' ? inv.paidAt || null : null,
+        }))
+      );
+    }
+    if (Array.isArray(paymentsRes?.payments)) {
+      setLedgerPayments(paymentsRes.payments);
+    }
+  }, []);
 
   const checkBackend = useCallback(async (overrideUrl) => {
     const target = (overrideUrl || settings.apiConfig?.baseUrl || '').trim();
@@ -76,6 +141,9 @@ export function WebAppProvider({ children }) {
     try {
       const health = await fetchHealth(target);
       setBackendStatus({ state: 'connected', health, error: '' });
+      if (health?.database?.connected) {
+        await syncFromBackend(target).catch(() => {});
+      }
       return health;
     } catch (err) {
       setBackendStatus({
@@ -85,7 +153,7 @@ export function WebAppProvider({ children }) {
       });
       return null;
     }
-  }, [settings.apiConfig?.baseUrl]);
+  }, [settings.apiConfig?.baseUrl, syncFromBackend]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -93,8 +161,12 @@ export function WebAppProvider({ children }) {
     if (!target) return;
     let active = true;
     fetchHealth(target)
-      .then((health) => {
-        if (active) setBackendStatus({ state: 'connected', health, error: '' });
+      .then(async (health) => {
+        if (!active) return;
+        setBackendStatus({ state: 'connected', health, error: '' });
+        if (health?.database?.connected) {
+          await syncFromBackend(target).catch(() => {});
+        }
       })
       .catch((err) => {
         if (active) {
@@ -108,7 +180,7 @@ export function WebAppProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [hydrated, settings.apiConfig?.baseUrl]);
+  }, [hydrated, settings.apiConfig?.baseUrl, syncFromBackend]);
 
   const login = ({ identifier, password, rememberMe }) => {
     const clean = String(identifier || '').trim();
@@ -145,20 +217,37 @@ export function WebAppProvider({ children }) {
           if (inv.status !== 'DRAFT' && !payload.allowStatusTransitionOnly) {
             throw new Error('Finalized invoices are locked. Duplicate to issue a correction.');
           }
+          const nextPaymentStatus =
+            payload.paymentStatus !== undefined
+              ? payload.paymentStatus === 'PAID'
+                ? 'PAID'
+                : 'UNPAID'
+              : inv.paymentStatus || 'UNPAID';
+          const nextPaidAt =
+            nextPaymentStatus === 'PAID'
+              ? payload.paidAt || inv.paidAt || new Date().toISOString()
+              : null;
           updatedItem = rebuildInvoice({
             ...inv,
             ...payload,
+            paymentStatus: nextPaymentStatus,
+            paidAt: nextPaidAt,
             updatedAt: new Date().toISOString(),
           });
           return updatedItem;
         })
       );
+      if (backendStatus.state === 'connected') {
+        updateV1Invoice(settings.apiConfig?.baseUrl, editingId, payload).catch(() => {});
+      }
       return updatedItem;
     }
 
     const created = rebuildInvoice({
       ...payload,
       id: `inv-${Date.now()}`,
+      paymentStatus: payload.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
+      paidAt: payload.paymentStatus === 'PAID' ? payload.paidAt || new Date().toISOString() : null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     });
@@ -171,6 +260,9 @@ export function WebAppProvider({ children }) {
           nextSequence: Number(prev.invoice.nextSequence || 1) + 1,
         },
       }));
+    }
+    if (backendStatus.state === 'connected') {
+      createV1Invoice(settings.apiConfig?.baseUrl, created).catch(() => {});
     }
     return created;
   };
@@ -185,6 +277,9 @@ export function WebAppProvider({ children }) {
           return updated;
         })
       );
+      if (backendStatus.state === 'connected') {
+        updateV1Customer(settings.apiConfig?.baseUrl, editingId, payload).catch(() => {});
+      }
       return updated;
     }
     const created = {
@@ -193,7 +288,40 @@ export function WebAppProvider({ children }) {
       isActive: payload.isActive ?? true,
     };
     setCustomers((prev) => [created, ...prev]);
+    if (backendStatus.state === 'connected') {
+      createV1Customer(settings.apiConfig?.baseUrl, created).catch(() => {});
+    }
     return created;
+  };
+
+  const addLedgerPayment = (payload) => {
+    const cleanAmt = Number(payload.amount);
+    if (!Number.isFinite(cleanAmt) || cleanAmt <= 0) {
+      throw new Error('Enter a valid payment amount greater than 0.');
+    }
+    const created = {
+      id: `pay-${Date.now()}`,
+      customerId: payload.customerId || null,
+      customerName: String(payload.customerName || '').trim(),
+      date: payload.date,
+      amount: cleanAmt.toFixed(2),
+      mode: String(payload.mode || 'UPI').trim().toUpperCase(),
+      reference: String(payload.reference || '').trim(),
+      note: String(payload.note || '').trim(),
+      createdAt: new Date().toISOString(),
+    };
+    setLedgerPayments((prev) => [created, ...prev]);
+    if (backendStatus.state === 'connected') {
+      createV1LedgerPayment(settings.apiConfig?.baseUrl, created).catch(() => {});
+    }
+    return created;
+  };
+
+  const deleteLedgerPayment = (paymentId) => {
+    setLedgerPayments((prev) => prev.filter((p) => p.id !== paymentId));
+    if (backendStatus.state === 'connected') {
+      deleteV1LedgerPayment(settings.apiConfig?.baseUrl, paymentId).catch(() => {});
+    }
   };
 
   const updateSettings = (nextSettings) => {
@@ -205,6 +333,9 @@ export function WebAppProvider({ children }) {
       invoice: { ...prev.invoice, ...(nextSettings.invoice || {}) },
       apiConfig: { ...prev.apiConfig, ...(nextSettings.apiConfig || {}) },
     }));
+    if (backendStatus.state === 'connected') {
+      updateV1Settings(settings.apiConfig?.baseUrl, nextSettings).catch(() => {});
+    }
   };
 
   return (
@@ -221,6 +352,9 @@ export function WebAppProvider({ children }) {
         invoices,
         saveInvoice,
         getNextInvoiceNumber,
+        ledgerPayments,
+        addLedgerPayment,
+        deleteLedgerPayment,
         backendStatus,
         checkBackend,
       }}

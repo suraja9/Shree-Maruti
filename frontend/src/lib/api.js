@@ -53,3 +53,68 @@ export function deleteItem(baseUrl, id) {
     method: 'DELETE',
   });
 }
+
+/* ---------------- V1 MONGODB BACKEND API ---------------- */
+export function fetchV1Settings(baseUrl) {
+  return requestJson(baseUrl, '/api/v1/settings');
+}
+
+export function updateV1Settings(baseUrl, payload) {
+  return requestJson(baseUrl, '/api/v1/settings', {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchV1Customers(baseUrl) {
+  return requestJson(baseUrl, '/api/v1/customers');
+}
+
+export function createV1Customer(baseUrl, payload) {
+  return requestJson(baseUrl, '/api/v1/customers', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateV1Customer(baseUrl, id, payload) {
+  return requestJson(baseUrl, `/api/v1/customers/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchV1Invoices(baseUrl) {
+  return requestJson(baseUrl, '/api/v1/invoices');
+}
+
+export function createV1Invoice(baseUrl, payload) {
+  return requestJson(baseUrl, '/api/v1/invoices', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateV1Invoice(baseUrl, id, payload) {
+  return requestJson(baseUrl, `/api/v1/invoices/${id}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchV1LedgerPayments(baseUrl) {
+  return requestJson(baseUrl, '/api/v1/ledger/payments');
+}
+
+export function createV1LedgerPayment(baseUrl, payload) {
+  return requestJson(baseUrl, '/api/v1/ledger/payments', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteV1LedgerPayment(baseUrl, id) {
+  return requestJson(baseUrl, `/api/v1/ledger/payments/${id}`, {
+    method: 'DELETE',
+  });
+}

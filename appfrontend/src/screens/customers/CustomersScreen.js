@@ -172,6 +172,22 @@ export function CustomersScreen({ navigation }) {
                 <Pressable
                   style={styles.actionPill}
                   onPress={() =>
+                    navigation.navigate('ClientLedger', {
+                      customerId: item.id,
+                    })
+                  }
+                >
+                  <MaterialCommunityIcons
+                    name="book-open-variant-outline"
+                    size={15}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.actionText}>Ledger</Text>
+                </Pressable>
+
+                <Pressable
+                  style={styles.actionPill}
+                  onPress={() =>
                     navigation.navigate('CustomerForm', {
                       mode: 'edit',
                       customer: item,

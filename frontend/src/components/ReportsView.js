@@ -24,6 +24,7 @@ export function ReportsView() {
       'Date',
       'Customer',
       'Status',
+      'Payment Status',
       'Taxable',
       'CGST',
       'SGST',
@@ -35,6 +36,7 @@ export function ReportsView() {
       inv.invoiceDate,
       `"${String(inv.customerName || '').replace(/"/g, '""')}"`,
       inv.status,
+      inv.paymentStatus === 'PAID' ? 'Paid' : 'Not Paid',
       inv.taxableValue,
       inv.cgstAmount,
       inv.sgstAmount,
@@ -57,6 +59,7 @@ export function ReportsView() {
         (inv) => `
       <tr>
         <td>${inv.invoiceNumber}</td><td>${inv.invoiceDate}</td><td>${inv.customerName}</td><td>${inv.status}</td>
+        <td>${inv.paymentStatus === 'PAID' ? 'Paid' : 'Not Paid'}</td>
         <td style="text-align:right">${formatINR(inv.taxableValue)}</td>
         <td style="text-align:right">${formatINR(inv.totalTaxAmount)}</td>
         <td style="text-align:right">${formatINR(inv.grandTotal)}</td>
@@ -76,6 +79,7 @@ export function ReportsView() {
         <thead><tr style="background:#173B78;color:#fff">
           <th style="padding:6px;text-align:left">Invoice</th><th style="padding:6px;text-align:left">Date</th>
           <th style="padding:6px;text-align:left">Customer</th><th style="padding:6px;text-align:left">Status</th>
+          <th style="padding:6px;text-align:left">Payment</th>
           <th style="padding:6px;text-align:right">Taxable</th><th style="padding:6px;text-align:right">GST</th>
           <th style="padding:6px;text-align:right">Total</th>
         </tr></thead>
@@ -156,7 +160,7 @@ export function ReportsView() {
       </div>
 
       {/* KPI STRIP */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
           <p className="text-xs font-semibold text-slate-500">Total Invoiced (Range)</p>
           <p className="tabular-nums mt-2 text-2xl font-extrabold text-[#173B78]">
@@ -164,6 +168,24 @@ export function ReportsView() {
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
             {taxSummary.invoiceCount} active invoices
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Paid Invoices</p>
+          <p className="tabular-nums mt-2 text-2xl font-extrabold text-[#16804A]">
+            {formatINR(taxSummary.paidAmount || 0)}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {taxSummary.paidCount || 0} bills paid
+          </p>
+        </div>
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <p className="text-xs font-semibold text-slate-500">Not Paid</p>
+          <p className="tabular-nums mt-2 text-2xl font-extrabold text-[#D7192D]">
+            {formatINR(taxSummary.unpaidAmount || 0)}
+          </p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {taxSummary.unpaidCount || 0} bills pending
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -216,19 +238,25 @@ export function ReportsView() {
             Yearly Invoiced Revenue
           </h3>
           <div className="space-y-2.5 text-xs">
-            {yearlyRevenue.map((yr) => (
-              <div
-                key={yr.year}
-                className="flex justify-between border-b border-slate-100 pb-2"
-              >
-                <span className="text-slate-600">
-                  Year {yr.year} ({yr.invoiceCount} bills)
-                </span>
-                <span className="tabular-nums font-bold text-slate-900">
-                  {formatINR(yr.revenue)}
-                </span>
-              </div>
-            ))}
+            {yearlyRevenue.length === 0 ? (
+              <p className="py-4 text-center text-slate-400">
+                No yearly revenue data yet.
+              </p>
+            ) : (
+              yearlyRevenue.map((yr) => (
+                <div
+                  key={yr.year}
+                  className="flex justify-between border-b border-slate-100 pb-2"
+                >
+                  <span className="text-slate-600">
+                    Year {yr.year} ({yr.invoiceCount} bills)
+                  </span>
+                  <span className="tabular-nums font-bold text-slate-900">
+                    {formatINR(yr.revenue)}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
 
@@ -237,19 +265,25 @@ export function ReportsView() {
             Customer Breakdown
           </h3>
           <div className="space-y-2.5 text-xs">
-            {customerRevenue.map((c) => (
-              <div
-                key={c.customerName}
-                className="flex justify-between border-b border-slate-100 pb-2"
-              >
-                <span className="truncate pr-2 text-slate-600">
-                  {c.customerName}
-                </span>
-                <span className="tabular-nums shrink-0 font-bold text-slate-900">
-                  {formatINR(c.revenue)}
-                </span>
-              </div>
-            ))}
+            {customerRevenue.length === 0 ? (
+              <p className="py-4 text-center text-slate-400">
+                No customer billing breakdown yet.
+              </p>
+            ) : (
+              customerRevenue.map((c) => (
+                <div
+                  key={c.customerName}
+                  className="flex justify-between border-b border-slate-100 pb-2"
+                >
+                  <span className="truncate pr-2 text-slate-600">
+                    {c.customerName}
+                  </span>
+                  <span className="tabular-nums shrink-0 font-bold text-slate-900">
+                    {formatINR(c.revenue)}
+                  </span>
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>

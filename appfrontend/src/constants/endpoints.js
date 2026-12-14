@@ -4,6 +4,8 @@ export const API_ENDPOINTS = {
   DASHBOARD: '/api/v1/dashboard',
   CUSTOMERS: '/api/v1/customers',
   INVOICES: '/api/v1/invoices',
+  LEDGER: '/api/v1/ledger',
+  LEDGER_PAYMENTS: '/api/v1/ledger/payments',
   REPORTS_REVENUE: '/api/v1/reports/revenue',
   REPORTS_TAX: '/api/v1/reports/tax',
   SETTINGS: '/api/v1/settings',

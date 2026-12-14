@@ -1,14 +1,21 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { useWebApp } from '@/context/WebAppContext';
 import {
   formatDateDDMMYYYY,
   fromInputDateValue,
+  parseDDMMYYYY,
   toInputDateValue,
 } from '@/lib/date';
+import {
+  downloadSampleTallyExcel,
+  parseBulkExcelWorkbook,
+} from '@/lib/excelImport';
 import { calculateInvoiceTotals, formatINR } from '@/lib/money';
 import { isPositiveNumber, isValidGstin } from '@/lib/validators';
+import { BulkExcelImportModal } from './BulkExcelImportModal';
 import { InvoiceDocument } from './InvoiceDocument';
 
 function createEmptyRow(defaultDate, index) {
@@ -29,10 +36,18 @@ export function CreateInvoiceView({
   editInvoice = null,
   duplicateFrom = null,
   onSaved,
+  onBulkImported,
   onCancel,
 }) {
-  const { settings, customers, saveCustomer, saveInvoice, getNextInvoiceNumber } =
-    useWebApp();
+  const {
+    settings,
+    customers,
+    saveCustomer,
+    saveInvoice,
+    addLedgerPayment,
+    getNextInvoiceNumber,
+  } = useWebApp();
+  const fileInputRef = useRef(null);
 
   const isEditingDraft = Boolean(editInvoice && editInvoice.status === 'DRAFT');
   const todayStr = formatDateDDMMYYYY(new Date());
@@ -44,6 +59,12 @@ export function CreateInvoiceView({
   );
   const [invoiceDate, setInvoiceDate] = useState(
     editInvoice?.invoiceDate || todayStr
+  );
+  const [billingPeriodFrom, setBillingPeriodFrom] = useState(
+    editInvoice?.billingPeriodFrom || duplicateFrom?.billingPeriodFrom || ''
+  );
+  const [billingPeriodTo, setBillingPeriodTo] = useState(
+    editInvoice?.billingPeriodTo || duplicateFrom?.billingPeriodTo || ''
   );
   const [customerId, setCustomerId] = useState(
     editInvoice?.customerId || duplicateFrom?.customerId || ''
@@ -118,6 +139,8 @@ export function CreateInvoiceView({
     placeOfSupply: '',
   });
   const [errorMsg, setErrorMsg] = useState('');
+  const [bulkSuccessMsg, setBulkSuccessMsg] = useState('');
+  const [excelImportState, setExcelImportState] = useState(null); // { parsed, fileName }
 
   const activeCustomers = useMemo(
     () => customers.filter((c) => c.isActive),
@@ -180,9 +203,28 @@ export function CreateInvoiceView({
     );
   };
 
+  const handleAutoBillingPeriod = () => {
+    const validDates = shipments
+      .map((s) => String(s.date || '').trim())
+      .filter(Boolean)
+      .map((str) => ({ str: formatDateDDMMYYYY(str), ts: parseDDMMYYYY(str).getTime() }))
+      .filter((d) => !Number.isNaN(d.ts))
+      .sort((a, b) => a.ts - b.ts);
+    if (validDates.length === 0) return;
+    setBillingPeriodFrom(validDates[0].str);
+    setBillingPeriodTo(validDates[validDates.length - 1].str);
+  };
+
   const validateAll = () => {
     if (!invoiceNumber.trim() || !invoiceDate.trim()) {
       return 'Invoice number and invoice date are required.';
+    }
+    if (
+      billingPeriodFrom.trim() &&
+      billingPeriodTo.trim() &&
+      parseDDMMYYYY(billingPeriodFrom) > parseDDMMYYYY(billingPeriodTo)
+    ) {
+      return 'Billing period "From" date cannot be after "To" date.';
     }
     if (!customerName.trim() || !customerAddress.trim() || !placeOfSupply.trim()) {
       return 'Customer name, billing address, and place of supply are required.';
@@ -210,6 +252,8 @@ export function CreateInvoiceView({
   const buildPayload = (status) => ({
     invoiceNumber: invoiceNumber.trim(),
     invoiceDate: invoiceDate.trim(),
+    billingPeriodFrom: billingPeriodFrom.trim(),
+    billingPeriodTo: billingPeriodTo.trim(),
     customerId: customerId || null,
     customerName: customerName.trim(),
     customerGstin: customerGstin.trim().toUpperCase(),
@@ -217,6 +261,8 @@ export function CreateInvoiceView({
     placeOfSupply: placeOfSupply.trim().toUpperCase(),
     hsnSac: hsnSac.trim(),
     status,
+    paymentStatus: isEditingDraft ? editInvoice?.paymentStatus || 'UNPAID' : 'UNPAID',
+    paidAt: isEditingDraft ? editInvoice?.paidAt || null : null,
     taxConfig: {
       taxMode,
       cgstRate: Number(cgstRate) || 0,
@@ -242,6 +288,69 @@ export function CreateInvoiceView({
     }
     setErrorMsg('');
     setStep('PREVIEW');
+  };
+
+  const handleExcelFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setErrorMsg('');
+    setBulkSuccessMsg('');
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      const parsed = parseBulkExcelWorkbook(workbook);
+      setExcelImportState({ parsed, fileName: file.name });
+    } catch (err) {
+      setErrorMsg(err.message || 'Could not read the Excel file.');
+    }
+  };
+
+  const handleApplyExcelToForm = ({
+    customerId: nextCustId,
+    invoiceNumber: nextInvNo,
+    invoiceDate: nextInvDate,
+    billingPeriodFrom: nextFrom,
+    billingPeriodTo: nextTo,
+    shipments: nextShipments,
+  }) => {
+    if (nextCustId) handleSelectCustomer(nextCustId);
+    if (nextInvNo) setInvoiceNumber(nextInvNo);
+    if (nextInvDate) setInvoiceDate(nextInvDate);
+    if (nextFrom) setBillingPeriodFrom(nextFrom);
+    if (nextTo) setBillingPeriodTo(nextTo);
+    if (Array.isArray(nextShipments) && nextShipments.length > 0) {
+      setShipments(nextShipments);
+    }
+    setExcelImportState(null);
+    setBulkSuccessMsg(
+      `Loaded ${nextShipments?.length || 0} row(s) into the invoice form. Verify details and click Preview Invoice.`
+    );
+  };
+
+  const handleBulkCreateFromExcel = ({ invoices: invList, receipts }) => {
+    try {
+      for (const invPayload of invList) {
+        saveInvoice(invPayload);
+      }
+      for (const recPayload of receipts) {
+        addLedgerPayment(recPayload);
+      }
+      setExcelImportState(null);
+      if (onBulkImported) {
+        onBulkImported({
+          invoiceCount: invList.length,
+          receiptCount: receipts.length,
+        });
+      } else {
+        setBulkSuccessMsg(
+          `Successfully imported ${invList.length} invoice(s) and ${receipts.length} payment receipt(s).`
+        );
+      }
+    } catch (err) {
+      setErrorMsg(err.message || 'Bulk import failed.');
+      setExcelImportState(null);
+    }
   };
 
   const handleSave = (status) => {
@@ -332,6 +441,49 @@ export function CreateInvoiceView({
       {errorMsg ? (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-[#D7192D]">
           {errorMsg}
+        </div>
+      ) : null}
+
+      {bulkSuccessMsg ? (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-[#16804A]">
+          {bulkSuccessMsg}
+        </div>
+      ) : null}
+
+      {/* BULK EXCEL UPLOAD BAR */}
+      {!isEditingDraft ? (
+        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#173B78]/20 bg-[#EBF0F8]/70 p-4 sm:flex-row sm:items-center">
+          <div>
+            <p className="text-xs font-bold text-[#173B78]">
+              Bulk Upload from Excel (.xlsx / .xls / .csv)
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-600">
+              Upload your Tally sheet (Date, Particulars, Vch Type, Vch No., Debit, Credit) or shipment sheet to auto-fill or bulk-create invoices.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleExcelFileSelected}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={downloadSampleTallyExcel}
+              className="rounded-xl border border-[#173B78] bg-white px-3.5 py-2 text-xs font-bold text-[#173B78] transition hover:bg-slate-50"
+            >
+              Sample Format
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#102A56]"
+            >
+              Upload Excel
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -479,6 +631,49 @@ export function CreateInvoiceView({
             </div>
           </form>
         ) : null}
+
+        <div className="mt-4 grid grid-cols-1 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 md:grid-cols-2">
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="text-xs font-semibold text-slate-700">
+                Billing Period From
+              </label>
+              <button
+                type="button"
+                onClick={handleAutoBillingPeriod}
+                className="text-[11px] font-bold text-[#173B78] hover:underline"
+              >
+                Auto-fill from Shipments
+              </button>
+            </div>
+            <input
+              type="date"
+              value={billingPeriodFrom ? toInputDateValue(billingPeriodFrom) : ''}
+              onChange={(e) =>
+                setBillingPeriodFrom(
+                  e.target.value ? fromInputDateValue(e.target.value) : ''
+                )
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-xs font-semibold text-slate-700">
+              Billing Period To
+            </label>
+            <input
+              type="date"
+              value={billingPeriodTo ? toInputDateValue(billingPeriodTo) : ''}
+              onChange={(e) =>
+                setBillingPeriodTo(
+                  e.target.value ? fromInputDateValue(e.target.value) : ''
+                )
+              }
+              className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+            />
+          </div>
+        </div>
 
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="md:col-span-2">
@@ -756,6 +951,22 @@ export function CreateInvoiceView({
           Preview Invoice →
         </button>
       </div>
+
+      <BulkExcelImportModal
+        parsed={excelImportState?.parsed}
+        fileName={excelImportState?.fileName}
+        customers={activeCustomers.length > 0 ? activeCustomers : customers}
+        initialCustomerId={customerId}
+        taxConfig={{
+          taxMode,
+          cgstRate: Number(cgstRate) || 0,
+          sgstRate: Number(sgstRate) || 0,
+          igstRate: Number(igstRate) || 0,
+        }}
+        onClose={() => setExcelImportState(null)}
+        onFillCurrentInvoice={handleApplyExcelToForm}
+        onBulkCreateInvoices={handleBulkCreateFromExcel}
+      />
     </div>
   );
 }

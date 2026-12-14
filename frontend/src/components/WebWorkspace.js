@@ -7,6 +7,7 @@ import { CustomersView } from './CustomersView';
 import { DashboardView } from './DashboardView';
 import { Icon } from './Icons';
 import { InvoicesView } from './InvoicesView';
+import { LedgerView } from './LedgerView';
 import { LoginView } from './LoginView';
 import { ReportsView } from './ReportsView';
 import { SettingsView } from './SettingsView';
@@ -15,6 +16,7 @@ const WORKSPACE_NAV = [
   { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', desc: 'Overview & KPIs' },
   { key: 'create', label: 'Create Invoice', icon: 'plus-file', desc: 'New courier bill' },
   { key: 'invoices', label: 'Invoices', icon: 'invoices', desc: 'History & PDFs' },
+  { key: 'ledger', label: 'Client Ledger', icon: 'ledger', desc: 'Party bills & payments' },
 ];
 
 const ADMIN_NAV = [
@@ -26,7 +28,7 @@ const ADMIN_NAV = [
 const ALL_NAV = [...WORKSPACE_NAV, ...ADMIN_NAV];
 
 export function WebWorkspace() {
-  const { hydrated, user, logout, settings, backendStatus } = useWebApp();
+  const { hydrated, user, logout, settings } = useWebApp();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState(null);
   const [editInvoice, setEditInvoice] = useState(null);
@@ -149,28 +151,6 @@ export function WebWorkspace() {
         </nav>
 
         <div className="border-t border-white/10 bg-[#133267] p-4 text-xs">
-          <div className="mb-3 rounded-xl border border-white/10 bg-white/5 p-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span
-                  className={`h-2 w-2 rounded-full ${
-                    backendStatus.state === 'connected'
-                      ? 'bg-emerald-400'
-                      : 'bg-amber-400'
-                  }`}
-                />
-                <span className="font-semibold text-white">
-                  {backendStatus.state === 'connected'
-                    ? 'Backend Online'
-                    : 'Local Preview'}
-                </span>
-              </div>
-            </div>
-            <p className="mt-1 truncate font-mono text-[10px] text-slate-300">
-              {settings.apiConfig.baseUrl}
-            </p>
-          </div>
-
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="truncate font-bold text-white">{user.name}</p>
@@ -224,24 +204,6 @@ export function WebWorkspace() {
           </div>
 
           <div className="flex items-center gap-3">
-            <span
-              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold sm:inline-flex ${
-                backendStatus.state === 'connected'
-                  ? 'border-emerald-200 bg-emerald-50 text-[#16804A]'
-                  : 'border-amber-200 bg-amber-50 text-amber-800'
-              }`}
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  backendStatus.state === 'connected'
-                    ? 'bg-[#16804A]'
-                    : 'bg-amber-500'
-                }`}
-              />
-              {backendStatus.state === 'connected'
-                ? 'API Synced'
-                : 'Preview Mode'}
-            </span>
             {activeTab !== 'create' ? (
               <button
                 type="button"
@@ -272,6 +234,11 @@ export function WebWorkspace() {
                 setDuplicateFrom(null);
                 openInvoiceDetails(saved.id);
               }}
+              onBulkImported={() => {
+                setEditInvoice(null);
+                setDuplicateFrom(null);
+                navigateTo('invoices');
+              }}
               onCancel={() => navigateTo('invoices')}
             />
           ) : null}
@@ -284,6 +251,10 @@ export function WebWorkspace() {
               onDuplicate={(inv) => startCreate({ duplicateFrom: inv })}
               onCreateNew={() => startCreate()}
             />
+          ) : null}
+
+          {activeTab === 'ledger' ? (
+            <LedgerView onOpenInvoice={openInvoiceDetails} />
           ) : null}
 
           {activeTab === 'customers' ? <CustomersView /> : null}

@@ -6,6 +6,8 @@ const STATUS_MAP = {
   FINALIZED: { bg: colors.primarySoft, text: colors.primary, label: 'FINALIZED' },
   SENT: { bg: colors.successSoft, text: colors.success, label: 'SENT' },
   CANCELLED: { bg: colors.brandRedSoft, text: colors.brandRed, label: 'CANCELLED' },
+  PAID: { bg: colors.successSoft, text: colors.success, label: 'PAID' },
+  UNPAID: { bg: colors.brandRedSoft, text: colors.brandRed, label: 'NOT PAID' },
   ACTIVE: { bg: colors.successSoft, text: colors.success, label: 'ACTIVE' },
   INACTIVE: { bg: '#F1F5F9', text: colors.secondaryText, label: 'INACTIVE' },
 };

@@ -1,4 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -10,10 +12,12 @@ import {
   Text,
   View,
 } from 'react-native';
+import * as XLSX from 'xlsx';
 import { AppButton } from '../../components/common/AppButton';
 import { AppInput } from '../../components/common/AppInput';
 import { DatePickerField } from '../../components/forms/DatePickerField';
 import { SelectModalField } from '../../components/forms/SelectModalField';
+import { BulkExcelImportModal } from '../../components/invoice/BulkExcelImportModal';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
 import { ShipmentCard } from '../../components/invoice/ShipmentCard';
 import { useApp } from '../../hooks/useApp';
@@ -23,8 +27,10 @@ import {
   getNextInvoiceNumber,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
+import { addLedgerPayment } from '../../services/ledger/ledgerService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { formatDateDDMMYYYY } from '../../utils/date';
+import { formatDateDDMMYYYY, parseDDMMYYYY } from '../../utils/date';
+import { parseBulkExcelWorkbook } from '../../utils/excelImport';
 import { calculateInvoiceTotals, formatINR } from '../../utils/money';
 import { isPositiveNumber, isValidGstin } from '../../utils/validators';
 
@@ -64,6 +70,12 @@ export function CreateInvoiceScreen({ route, navigation }) {
   );
   const [invoiceDate, setInvoiceDate] = useState(
     editInvoice?.invoiceDate || todayStr
+  );
+  const [billingPeriodFrom, setBillingPeriodFrom] = useState(
+    editInvoice?.billingPeriodFrom || duplicateFrom?.billingPeriodFrom || ''
+  );
+  const [billingPeriodTo, setBillingPeriodTo] = useState(
+    editInvoice?.billingPeriodTo || duplicateFrom?.billingPeriodTo || ''
   );
   const [customerId, setCustomerId] = useState(
     editInvoice?.customerId || duplicateFrom?.customerId || ''
@@ -133,6 +145,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
   const [errors, setErrors] = useState({});
   const [shipmentErrors, setShipmentErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [excelImportState, setExcelImportState] = useState(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -193,6 +207,88 @@ export function CreateInvoiceScreen({ route, navigation }) {
     applyCustomerDetails(option?.raw);
   };
 
+  const handlePickExcelFile = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: [
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-excel',
+          'text/csv',
+        ],
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.length) return;
+      const asset = res.assets[0];
+      let workbook;
+      if (Platform.OS === 'web') {
+        const buffer = asset.file
+          ? await asset.file.arrayBuffer()
+          : await (await fetch(asset.uri)).arrayBuffer();
+        workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      } else {
+        const pickedFile = new File(asset.uri);
+        const base64 = await pickedFile.base64();
+        workbook = XLSX.read(base64, { type: 'base64', cellDates: true });
+      }
+      const parsed = parseBulkExcelWorkbook(workbook);
+      setExcelImportState({ parsed, fileName: asset.name || 'Excel Sheet' });
+    } catch (err) {
+      Alert.alert(
+        'Excel Import Error',
+        err.message || 'Could not read the selected Excel file.'
+      );
+    }
+  };
+
+  const handleApplyExcelToForm = ({
+    customerId: nextCustId,
+    invoiceNumber: nextInvNo,
+    invoiceDate: nextInvDate,
+    billingPeriodFrom: nextFrom,
+    billingPeriodTo: nextTo,
+    shipments: nextShipments,
+  }) => {
+    if (nextCustId) {
+      const cust = customers.find((c) => c.id === nextCustId);
+      if (cust) applyCustomerDetails(cust);
+    }
+    if (nextInvNo) setInvoiceNumber(nextInvNo);
+    if (nextInvDate) setInvoiceDate(nextInvDate);
+    if (nextFrom) setBillingPeriodFrom(nextFrom);
+    if (nextTo) setBillingPeriodTo(nextTo);
+    if (Array.isArray(nextShipments) && nextShipments.length > 0) {
+      setShipments(nextShipments);
+    }
+    setExcelImportState(null);
+    Alert.alert(
+      'Rows Loaded',
+      `Filled ${nextShipments?.length || 0} row(s) into this invoice. Review details and tap Preview Invoice.`
+    );
+  };
+
+  const handleBulkCreateFromExcel = async ({ invoices: invList, receipts }) => {
+    setBulkBusy(true);
+    try {
+      for (const invPayload of invList) {
+        await createInvoice(invPayload);
+      }
+      for (const recPayload of receipts) {
+        await addLedgerPayment(recPayload);
+      }
+      bumpDataVersion();
+      setExcelImportState(null);
+      Alert.alert(
+        'Bulk Import Complete',
+        `Imported ${invList.length} invoice(s) and ${receipts.length} payment receipt(s).`,
+        [{ text: 'View Invoices', onPress: () => navigation.navigate('Invoices') }]
+      );
+    } catch (err) {
+      Alert.alert('Bulk Import Failed', err.message || 'Unable to import invoices.');
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const handleAddShipment = () => {
     setShipments((prev) => [
       ...prev,
@@ -235,10 +331,29 @@ export function CreateInvoiceScreen({ route, navigation }) {
     [shipments, taxMode, cgstRate, sgstRate, igstRate]
   );
 
+  const handleAutoBillingPeriod = () => {
+    const validDates = shipments
+      .map((s) => String(s.date || '').trim())
+      .filter(Boolean)
+      .map((str) => ({ str: formatDateDDMMYYYY(str), ts: parseDDMMYYYY(str).getTime() }))
+      .filter((d) => !Number.isNaN(d.ts))
+      .sort((a, b) => a.ts - b.ts);
+    if (validDates.length === 0) return;
+    setBillingPeriodFrom(validDates[0].str);
+    setBillingPeriodTo(validDates[validDates.length - 1].str);
+  };
+
   const validateAll = () => {
     const nextErrors = {};
     if (!invoiceNumber.trim()) nextErrors.invoiceNumber = 'Invoice number is required.';
     if (!invoiceDate.trim()) nextErrors.invoiceDate = 'Invoice date is required.';
+    if (
+      billingPeriodFrom.trim() &&
+      billingPeriodTo.trim() &&
+      parseDDMMYYYY(billingPeriodFrom) > parseDDMMYYYY(billingPeriodTo)
+    ) {
+      nextErrors.billingPeriodTo = 'To date cannot be before From date.';
+    }
     if (!customerName.trim()) nextErrors.customerName = 'Please select or enter a customer.';
     if (!customerAddress.trim()) nextErrors.customerAddress = 'Customer address is required.';
     if (!placeOfSupply.trim()) nextErrors.placeOfSupply = 'Place of supply is required.';
@@ -274,6 +389,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
   const buildPayload = (statusValue) => ({
     invoiceNumber: invoiceNumber.trim(),
     invoiceDate: invoiceDate.trim(),
+    billingPeriodFrom: billingPeriodFrom.trim(),
+    billingPeriodTo: billingPeriodTo.trim(),
     customerId: customerId || null,
     customerName: customerName.trim(),
     customerGstin: customerGstin.trim().toUpperCase(),
@@ -281,6 +398,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
     placeOfSupply: placeOfSupply.trim().toUpperCase(),
     hsnSac: hsnSac.trim(),
     status: statusValue,
+    paymentStatus: isEditingDraft ? editInvoice?.paymentStatus || 'UNPAID' : 'UNPAID',
+    paidAt: isEditingDraft ? editInvoice?.paidAt || null : null,
     taxConfig: {
       taxMode,
       cgstRate: Number(cgstRate) || 0,
@@ -391,6 +510,23 @@ export function CreateInvoiceScreen({ route, navigation }) {
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
       >
+        {!isEditingDraft ? (
+          <View style={[styles.bulkCard, shadows.card]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bulkTitle}>Bulk Upload from Excel</Text>
+              <Text style={styles.bulkSub}>
+                Import Tally sheet (Date, Particulars, Vch Type, Vch No., Debit, Credit) or Shipment rows.
+              </Text>
+            </View>
+            <AppButton
+              title="Upload Excel"
+              icon="file-excel-outline"
+              size="sm"
+              onPress={handlePickExcelFile}
+            />
+          </View>
+        ) : null}
+
         {/* SECTION A: INVOICE INFORMATION */}
         <View style={[styles.sectionCard, shadows.card]}>
           <View style={styles.sectionHeader}>
@@ -416,6 +552,31 @@ export function CreateInvoiceScreen({ route, navigation }) {
                 value={invoiceDate}
                 onChange={setInvoiceDate}
                 error={errors.invoiceDate}
+              />
+            </View>
+          </View>
+
+          <View style={styles.periodHeaderRow}>
+            <Text style={styles.periodHeading}>Billing Period (Optional)</Text>
+            <Pressable onPress={handleAutoBillingPeriod}>
+              <Text style={styles.periodAutoText}>Auto-fill from Shipments</Text>
+            </Pressable>
+          </View>
+
+          <View style={styles.twoCol}>
+            <View style={styles.col}>
+              <DatePickerField
+                label="Period From"
+                value={billingPeriodFrom}
+                onChange={setBillingPeriodFrom}
+              />
+            </View>
+            <View style={styles.col}>
+              <DatePickerField
+                label="Period To"
+                value={billingPeriodTo}
+                onChange={setBillingPeriodTo}
+                error={errors.billingPeriodTo}
               />
             </View>
           </View>
@@ -603,6 +764,23 @@ export function CreateInvoiceScreen({ route, navigation }) {
           onPress={handleGoToPreview}
         />
       </ScrollView>
+
+      <BulkExcelImportModal
+        parsed={excelImportState?.parsed}
+        fileName={excelImportState?.fileName}
+        customers={customers}
+        initialCustomerId={customerId}
+        taxConfig={{
+          taxMode,
+          cgstRate: Number(cgstRate) || 0,
+          sgstRate: Number(sgstRate) || 0,
+          igstRate: Number(igstRate) || 0,
+        }}
+        busy={bulkBusy}
+        onClose={() => setExcelImportState(null)}
+        onFillCurrentInvoice={handleApplyExcelToForm}
+        onBulkCreateInvoices={handleBulkCreateFromExcel}
+      />
     </KeyboardAvoidingView>
   );
 }
@@ -732,5 +910,43 @@ const styles = StyleSheet.create({
   },
   previewActions: {
     gap: spacing.sm,
+  },
+  periodHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  periodHeading: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.secondaryText,
+  },
+  periodAutoText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  bulkCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.primarySoft,
+    borderRadius: radii.md,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  bulkTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  bulkSub: {
+    fontSize: 11,
+    color: colors.secondaryText,
+    marginTop: 2,
+    lineHeight: 15,
   },
 });

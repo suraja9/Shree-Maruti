@@ -1,0 +1,412 @@
+import express from 'express';
+import { Customer } from '../models/Customer.js';
+import { Invoice } from '../models/Invoice.js';
+import { LedgerPayment } from '../models/LedgerPayment.js';
+import { Settings } from '../models/Settings.js';
+import {
+  computeClientLedgers,
+  computeDashboardSummary,
+  computeReportsData,
+  formatInvoiceNumber,
+  getMonthKey,
+  parseDDMMYYYY,
+  rebuildInvoiceDoc,
+} from '../utils/billing.js';
+
+export const v1Router = express.Router();
+
+function stripMongoFields(doc) {
+  if (!doc) return doc;
+  const obj = typeof doc.toObject === 'function' ? doc.toObject() : { ...doc };
+  delete obj._id;
+  delete obj.__v;
+  return obj;
+}
+
+/* ---------------- AUTH ---------------- */
+v1Router.post('/auth/login', (req, res) => {
+  const identifier = String(req.body?.identifier || '').trim();
+  const password = String(req.body?.password || '');
+
+  if (!identifier || password.length < 4) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Enter email/username and a password (min 4 characters).',
+    });
+  }
+
+  const user = {
+    id: 'user-1',
+    name: identifier.includes('@') ? identifier.split('@')[0] : identifier,
+    email: identifier.includes('@')
+      ? identifier
+      : `${identifier}@shreemaruti.example`,
+    role: 'Accounts & Billing',
+    branch: 'Beltola Tiniali, Guwahati',
+  };
+
+  return res.json({
+    ok: true,
+    token: `shree-maruti-session-${Date.now()}`,
+    user,
+  });
+});
+
+/* ---------------- SETTINGS ---------------- */
+v1Router.get('/settings', async (_req, res, next) => {
+  try {
+    let settings = await Settings.findOne({ key: 'default' }).lean();
+    if (!settings) {
+      settings = await Settings.create({ key: 'default' });
+    }
+    return res.json({ ok: true, settings: stripMongoFields(settings) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.put('/settings', async (req, res, next) => {
+  try {
+    const current = (await Settings.findOne({ key: 'default' }).lean()) || {};
+    const payload = req.body || {};
+    const nextDoc = {
+      key: 'default',
+      company: { ...(current.company || {}), ...(payload.company || {}) },
+      bank: { ...(current.bank || {}), ...(payload.bank || {}) },
+      invoice: { ...(current.invoice || {}), ...(payload.invoice || {}) },
+    };
+
+    const updated = await Settings.findOneAndUpdate(
+      { key: 'default' },
+      { $set: nextDoc },
+      { upsert: true, returnDocument: 'after' }
+    ).lean();
+
+    return res.json({ ok: true, settings: stripMongoFields(updated) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/* ---------------- CUSTOMERS ---------------- */
+v1Router.get('/customers', async (req, res, next) => {
+  try {
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const includeInactive = req.query.includeInactive !== 'false';
+
+    const docs = await Customer.find(includeInactive ? {} : { isActive: true })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const customers = docs
+      .map(stripMongoFields)
+      .filter((c) => {
+        if (!search) return true;
+        return (
+          c.companyName.toLowerCase().includes(search) ||
+          (c.gstin || '').toLowerCase().includes(search) ||
+          (c.placeOfSupply || '').toLowerCase().includes(search) ||
+          (c.contactPerson || '').toLowerCase().includes(search)
+        );
+      });
+
+    return res.json({ ok: true, customers });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.post('/customers', async (req, res, next) => {
+  try {
+    const payload = req.body || {};
+    if (!String(payload.companyName || '').trim()) {
+      return res.status(400).json({ ok: false, error: 'Company name is required.' });
+    }
+    const created = await Customer.create({
+      ...payload,
+      id: payload.id || `cust-${Date.now()}`,
+      isActive: payload.isActive ?? true,
+    });
+    return res.status(201).json({ ok: true, customer: stripMongoFields(created) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.put('/customers/:id', async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const payload = { ...(req.body || {}) };
+    delete payload._id;
+    delete payload.id;
+
+    const updated = await Customer.findOneAndUpdate(
+      { id },
+      { $set: payload },
+      { returnDocument: 'after' }
+    ).lean();
+
+    if (!updated) {
+      return res.status(404).json({ ok: false, error: 'Customer not found.' });
+    }
+    return res.json({ ok: true, customer: stripMongoFields(updated) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/* ---------------- INVOICES ---------------- */
+v1Router.get('/invoices', async (req, res, next) => {
+  try {
+    const search = String(req.query.search || '').trim().toLowerCase();
+    const status = String(req.query.status || 'ALL').toUpperCase();
+    const paymentStatus = String(req.query.paymentStatus || 'ALL').toUpperCase();
+    const monthKey = String(req.query.monthKey || 'ALL');
+
+    const docs = await Invoice.find({}).lean();
+    const invoices = docs
+      .map(stripMongoFields)
+      .filter((inv) => {
+        if (status !== 'ALL' && inv.status !== status) return false;
+        if (
+          paymentStatus !== 'ALL' &&
+          (inv.paymentStatus || 'UNPAID') !== paymentStatus
+        ) {
+          return false;
+        }
+        if (monthKey !== 'ALL' && getMonthKey(inv.invoiceDate) !== monthKey) {
+          return false;
+        }
+        if (search) {
+          return (
+            inv.invoiceNumber.toLowerCase().includes(search) ||
+            (inv.customerName || '').toLowerCase().includes(search)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate));
+
+    return res.json({ ok: true, invoices });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.get('/invoices/:id', async (req, res, next) => {
+  try {
+    const found = await Invoice.findOne({ id: req.params.id }).lean();
+    if (!found) {
+      return res.status(404).json({ ok: false, error: 'Invoice not found.' });
+    }
+    return res.json({ ok: true, invoice: stripMongoFields(found) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.post('/invoices', async (req, res, next) => {
+  try {
+    const payload = req.body || {};
+    const built = rebuildInvoiceDoc({
+      ...payload,
+      id: payload.id || `inv-${Date.now()}`,
+    });
+
+    const created = await Invoice.create(built);
+
+    const settings = await Settings.findOne({ key: 'default' });
+    if (settings) {
+      const expectedNext = formatInvoiceNumber(
+        settings.invoice.prefix,
+        settings.invoice.nextSequence,
+        settings.invoice.paddingLength
+      );
+      if (built.invoiceNumber === expectedNext) {
+        settings.invoice.nextSequence = Number(settings.invoice.nextSequence || 1) + 1;
+        await settings.save();
+      }
+    }
+
+    return res.status(201).json({ ok: true, invoice: stripMongoFields(created) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.put('/invoices/:id', async (req, res, next) => {
+  try {
+    const existing = await Invoice.findOne({ id: req.params.id }).lean();
+    if (!existing) {
+      return res.status(404).json({ ok: false, error: 'Invoice not found.' });
+    }
+
+    const payload = req.body || {};
+    if (existing.status !== 'DRAFT' && !payload.allowStatusTransitionOnly) {
+      return res.status(400).json({
+        ok: false,
+        error:
+          'Finalized invoices cannot be modified directly. Duplicate the invoice to issue a corrected version.',
+      });
+    }
+
+    const cleanExisting = stripMongoFields(existing);
+    const nextPaymentStatus =
+      payload.paymentStatus !== undefined
+        ? payload.paymentStatus === 'PAID'
+          ? 'PAID'
+          : 'UNPAID'
+        : cleanExisting.paymentStatus || 'UNPAID';
+    const nextPaidAt =
+      nextPaymentStatus === 'PAID'
+        ? payload.paidAt || cleanExisting.paidAt || new Date().toISOString()
+        : null;
+
+    const merged = rebuildInvoiceDoc({
+      ...cleanExisting,
+      ...payload,
+      id: cleanExisting.id,
+      paymentStatus: nextPaymentStatus,
+      paidAt: nextPaidAt,
+    });
+    delete merged.allowStatusTransitionOnly;
+
+    const updated = await Invoice.findOneAndUpdate(
+      { id: req.params.id },
+      { $set: merged },
+      { returnDocument: 'after' }
+    ).lean();
+
+    return res.json({ ok: true, invoice: stripMongoFields(updated) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/* ---------------- CLIENT LEDGER & PAYMENTS ---------------- */
+v1Router.get('/ledger', async (_req, res, next) => {
+  try {
+    const [customers, invoices, payments] = await Promise.all([
+      Customer.find({}).lean(),
+      Invoice.find({}).lean(),
+      LedgerPayment.find({}).sort({ createdAt: -1 }).lean(),
+    ]);
+
+    const result = computeClientLedgers(
+      customers.map(stripMongoFields),
+      invoices.map(stripMongoFields),
+      payments.map(stripMongoFields)
+    );
+
+    return res.json({ ok: true, ...result });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.get('/ledger/payments', async (_req, res, next) => {
+  try {
+    const docs = await LedgerPayment.find({}).sort({ createdAt: -1 }).lean();
+    return res.json({ ok: true, payments: docs.map(stripMongoFields) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.post('/ledger/payments', async (req, res, next) => {
+  try {
+    const payload = req.body || {};
+    const amt = Number(payload.amount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Enter a valid payment amount greater than 0.',
+      });
+    }
+    const created = await LedgerPayment.create({
+      id: payload.id || `pay-${Date.now()}`,
+      customerId: payload.customerId || null,
+      customerName: String(payload.customerName || '').trim(),
+      date: payload.date,
+      amount: amt.toFixed(2),
+      mode: String(payload.mode || 'UPI').trim().toUpperCase(),
+      reference: String(payload.reference || '').trim(),
+      note: String(payload.note || '').trim(),
+    });
+    return res.status(201).json({ ok: true, payment: stripMongoFields(created) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.delete('/ledger/payments/:id', async (req, res, next) => {
+  try {
+    const removed = await LedgerPayment.findOneAndDelete({
+      id: req.params.id,
+    }).lean();
+    if (!removed) {
+      return res.status(404).json({ ok: false, error: 'Payment entry not found.' });
+    }
+    return res.json({ ok: true, removed: stripMongoFields(removed) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+/* ---------------- DASHBOARD & REPORTS ---------------- */
+v1Router.get('/dashboard', async (_req, res, next) => {
+  try {
+    const [invoices, customers] = await Promise.all([
+      Invoice.find({}).lean(),
+      Customer.find({}).lean(),
+    ]);
+    const summary = computeDashboardSummary(
+      invoices.map(stripMongoFields),
+      customers.map(stripMongoFields)
+    );
+    return res.json({ ok: true, ...summary });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.get('/reports/revenue', async (req, res, next) => {
+  try {
+    const fromDate = req.query.fromDate ? new Date(req.query.fromDate) : null;
+    const toDate = req.query.toDate ? new Date(req.query.toDate) : null;
+
+    const [invoices, customers] = await Promise.all([
+      Invoice.find({}).lean(),
+      Customer.find({}).lean(),
+    ]);
+    const cleanInv = invoices.map(stripMongoFields);
+    const dash = computeDashboardSummary(cleanInv, customers.map(stripMongoFields));
+    const report = computeReportsData(cleanInv, fromDate, toDate);
+
+    return res.json({
+      ok: true,
+      monthlyTrend: dash.monthlyTrend,
+      yearlyRevenue: report.yearlyRevenue,
+      customerRevenue: report.customerRevenue,
+      invoices: report.invoices,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+v1Router.get('/reports/tax', async (req, res, next) => {
+  try {
+    const fromDate = req.query.fromDate ? new Date(req.query.fromDate) : null;
+    const toDate = req.query.toDate ? new Date(req.query.toDate) : null;
+    const invoices = await Invoice.find({}).lean();
+    const report = computeReportsData(
+      invoices.map(stripMongoFields),
+      fromDate,
+      toDate
+    );
+    return res.json({ ok: true, ...report.taxSummary });
+  } catch (err) {
+    return next(err);
+  }
+});

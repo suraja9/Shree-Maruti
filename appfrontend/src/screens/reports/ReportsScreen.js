@@ -188,6 +188,27 @@ export function ReportsScreen({ navigation }) {
               />
             </View>
 
+            <View style={styles.twoCol}>
+              <SummaryCard
+                title="Paid Invoices"
+                value={formatINR(taxSummary.paidAmount || 0)}
+                subtitle={`${taxSummary.paidCount || 0} bills paid`}
+                icon="check-decagram-outline"
+                accentColor={colors.success}
+                tintColor={colors.successSoft}
+                style={styles.col}
+              />
+              <SummaryCard
+                title="Not Paid"
+                value={formatINR(taxSummary.unpaidAmount || 0)}
+                subtitle={`${taxSummary.unpaidCount || 0} bills pending`}
+                icon="clock-alert-outline"
+                accentColor={colors.brandRed}
+                tintColor={colors.brandRedSoft}
+                style={styles.col}
+              />
+            </View>
+
             <View style={[styles.gstCard, shadows.card]}>
               <Text style={styles.cardTitle}>GST Summary</Text>
               <View style={styles.gstRow}>

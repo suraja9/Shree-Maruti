@@ -18,7 +18,6 @@ import { AppButton } from '../../components/common/AppButton';
 import { AppInput } from '../../components/common/AppInput';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { useApp } from '../../hooks/useApp';
-import { getApiConnectionState } from '../../services/api/apiClient';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 
 const USE_NATIVE_DRIVER = Platform.OS !== 'web';
@@ -69,7 +68,6 @@ export function LoginScreen() {
     ]).start();
   }, [badgeScale, cardY, contentOpacity, heroTextY]);
 
-  const { useMockMode, baseUrl } = getApiConnectionState();
   const company = settings?.company || {};
 
   const validate = () => {
@@ -253,20 +251,6 @@ export function LoginScreen() {
                 loading={loading}
                 style={styles.loginBtn}
               />
-            </View>
-
-            <View style={styles.statusPill}>
-              <View
-                style={[
-                  styles.statusDot,
-                  { backgroundColor: useMockMode ? colors.warning : colors.success },
-                ]}
-              />
-              <Text style={styles.statusText} numberOfLines={1}>
-                {useMockMode
-                  ? 'Preview Mode (Local Data) • Configure API in Settings'
-                  : `Server: ${baseUrl}`}
-              </Text>
             </View>
 
             <Text style={styles.footerCopy}>

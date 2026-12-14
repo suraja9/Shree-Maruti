@@ -34,6 +34,7 @@ export async function getNextInvoiceNumber() {
 export async function listInvoices({
   search = '',
   status = 'ALL',
+  paymentStatus = 'ALL',
   monthKey = 'ALL',
   fromDate = null,
   toDate = null,
@@ -41,7 +42,7 @@ export async function listInvoices({
   const { useMockMode } = getApiConnectionState();
   if (!useMockMode) {
     const response = await apiClient.get(API_ENDPOINTS.INVOICES, {
-      params: { search, status, monthKey, fromDate, toDate },
+      params: { search, status, paymentStatus, monthKey, fromDate, toDate },
     });
     return response.data?.invoices || response.data || [];
   }
@@ -52,6 +53,9 @@ export async function listInvoices({
   return [...mockStore.invoices]
     .filter((inv) => {
       if (status !== 'ALL' && inv.status !== status) return false;
+      if (paymentStatus !== 'ALL' && (inv.paymentStatus || 'UNPAID') !== paymentStatus) {
+        return false;
+      }
       if (monthKey !== 'ALL' && getMonthKey(inv.invoiceDate) !== monthKey) return false;
       if (fromDate) {
         const d = parseDDMMYYYY(inv.invoiceDate);
@@ -97,6 +101,8 @@ export async function createInvoice(payload) {
   const created = rebuildInvoiceWithTotals({
     ...payload,
     id: `inv-${Date.now()}`,
+    paymentStatus: payload.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
+    paidAt: payload.paymentStatus === 'PAID' ? payload.paidAt || now : null,
     createdAt: now,
     updatedAt: now,
   });
@@ -126,9 +132,22 @@ export async function updateInvoice(id, payload) {
     );
   }
 
+  const nextPaymentStatus =
+    payload.paymentStatus !== undefined
+      ? payload.paymentStatus === 'PAID'
+        ? 'PAID'
+        : 'UNPAID'
+      : existing.paymentStatus || 'UNPAID';
+  const nextPaidAt =
+    nextPaymentStatus === 'PAID'
+      ? payload.paidAt || existing.paidAt || new Date().toISOString()
+      : null;
+
   const updated = rebuildInvoiceWithTotals({
     ...existing,
     ...payload,
+    paymentStatus: nextPaymentStatus,
+    paidAt: nextPaidAt,
     updatedAt: new Date().toISOString(),
   });
   mockStore.invoices[index] = updated;

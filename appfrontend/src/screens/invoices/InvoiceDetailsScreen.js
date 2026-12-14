@@ -2,6 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { PaymentConfirmModal } from '../../components/common/PaymentConfirmModal';
 import { StateMessage } from '../../components/common/StateMessage';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
 import { useApp } from '../../hooks/useApp';
@@ -22,6 +23,7 @@ export function InvoiceDetailsScreen({ route, navigation }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionBusy, setActionBusy] = useState(false);
+  const [confirmPaymentVisible, setConfirmPaymentVisible] = useState(false);
 
   const loadInvoice = useCallback(async () => {
     setLoading(true);
@@ -92,6 +94,26 @@ export function InvoiceDetailsScreen({ route, navigation }) {
     }
   };
 
+  const handleConfirmPaymentStatus = async () => {
+    if (!invoice) return;
+    const nextPaymentStatus = invoice.paymentStatus === 'PAID' ? 'UNPAID' : 'PAID';
+    setActionBusy(true);
+    try {
+      const updated = await updateInvoice(invoice.id, {
+        paymentStatus: nextPaymentStatus,
+        paidAt: nextPaymentStatus === 'PAID' ? new Date().toISOString() : null,
+        allowStatusTransitionOnly: true,
+      });
+      setInvoice(updated);
+      setConfirmPaymentVisible(false);
+      bumpDataVersion();
+    } catch (err) {
+      Alert.alert('Update Failed', err.message || 'Could not update payment status.');
+    } finally {
+      setActionBusy(false);
+    }
+  };
+
   if (loading && !invoice) {
     return (
       <View style={styles.padded}>
@@ -117,6 +139,52 @@ export function InvoiceDetailsScreen({ route, navigation }) {
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <InvoicePreviewDocument invoice={invoice} settings={settings} />
+
+      {invoice.status !== 'CANCELLED' ? (
+        <View
+          style={[
+            styles.paymentCard,
+            invoice.paymentStatus === 'PAID'
+              ? styles.paymentCardPaid
+              : styles.paymentCardUnpaid,
+          ]}
+        >
+          <View style={styles.paymentInfo}>
+            <MaterialCommunityIcons
+              name={
+                invoice.paymentStatus === 'PAID'
+                  ? 'check-decagram'
+                  : 'clock-alert-outline'
+              }
+              size={20}
+              color={
+                invoice.paymentStatus === 'PAID' ? colors.success : colors.brandRed
+              }
+            />
+            <View style={{ flex: 1 }}>
+              <Text
+                style={[
+                  styles.paymentTitle,
+                  {
+                    color:
+                      invoice.paymentStatus === 'PAID'
+                        ? colors.success
+                        : colors.brandRed,
+                  },
+                ]}
+              >
+                Payment Status:{' '}
+                {invoice.paymentStatus === 'PAID' ? 'Paid' : 'Not Paid'}
+              </Text>
+              <Text style={styles.paymentSub}>
+                {invoice.paymentStatus === 'PAID' && invoice.paidAt
+                  ? `Marked paid on ${new Date(invoice.paidAt).toLocaleDateString('en-IN')}`
+                  : 'Payment pending from customer.'}
+              </Text>
+            </View>
+          </View>
+        </View>
+      ) : null}
 
       {invoice.status !== 'DRAFT' ? (
         <View style={styles.lockNotice}>
@@ -196,7 +264,32 @@ export function InvoiceDetailsScreen({ route, navigation }) {
             disabled={actionBusy}
           />
         ) : null}
+
+        {invoice.status !== 'CANCELLED' ? (
+          <AppButton
+            title={
+              invoice.paymentStatus === 'PAID'
+                ? 'Mark as Not Paid'
+                : 'Mark as Paid'
+            }
+            icon={
+              invoice.paymentStatus === 'PAID'
+                ? 'close-circle-outline'
+                : 'check-decagram-outline'
+            }
+            variant={invoice.paymentStatus === 'PAID' ? 'danger' : 'success'}
+            onPress={() => setConfirmPaymentVisible(true)}
+            disabled={actionBusy}
+          />
+        ) : null}
       </View>
+
+      <PaymentConfirmModal
+        invoice={confirmPaymentVisible ? invoice : null}
+        busy={actionBusy}
+        onCancel={() => setConfirmPaymentVisible(false)}
+        onConfirm={handleConfirmPaymentStatus}
+      />
     </ScrollView>
   );
 }
@@ -240,5 +333,33 @@ const styles = StyleSheet.create({
   },
   colBtn: {
     flex: 1,
+  },
+  paymentCard: {
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+  },
+  paymentCardPaid: {
+    backgroundColor: colors.successSoft,
+    borderColor: '#BBF7D0',
+  },
+  paymentCardUnpaid: {
+    backgroundColor: colors.brandRedSoft,
+    borderColor: '#FECACA',
+  },
+  paymentInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  paymentTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  paymentSub: {
+    fontSize: 12,
+    color: colors.secondaryText,
+    marginTop: 2,
   },
 });

@@ -20,7 +20,7 @@ export const DEFAULT_BANK_SETTINGS = {
 
 export const DEFAULT_INVOICE_SETTINGS = {
   prefix: 'CR/BEL/',
-  nextSequence: 48,
+  nextSequence: 1,
   paddingLength: 4,
   defaultHsnSac: '996812',
   defaultTaxMode: 'CGST_SGST', // 'CGST_SGST' | 'IGST'
@@ -33,3 +33,4 @@ export const DEFAULT_INVOICE_SETTINGS = {
 export const SHIPMENT_MODES = ['AIR', 'SURFACE'];
 export const SHIPMENT_REMARKS = ['DOX', 'NON DOX'];
 export const INVOICE_STATUSES = ['DRAFT', 'FINALIZED', 'SENT', 'CANCELLED'];
+export const PAYMENT_STATUSES = ['PAID', 'UNPAID'];

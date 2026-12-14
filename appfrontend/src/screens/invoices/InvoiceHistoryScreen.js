@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandHeader } from '../../components/common/BrandHeader';
+import { PaymentConfirmModal } from '../../components/common/PaymentConfirmModal';
 import { StateMessage } from '../../components/common/StateMessage';
 import { DatePickerField } from '../../components/forms/DatePickerField';
 import { SelectModalField } from '../../components/forms/SelectModalField';
@@ -22,6 +23,7 @@ import {
   generateOrDownloadInvoicePdf,
   listInvoices,
   shareInvoicePdf,
+  updateInvoice,
 } from '../../services/invoice/invoiceService';
 import { colors, radii, spacing } from '../../theme/tokens';
 import { getMonthKey, getMonthLabel, parseDDMMYYYY } from '../../utils/date';
@@ -31,10 +33,17 @@ const STATUS_OPTIONS = [
   ...INVOICE_STATUSES.map((s) => ({ label: s, value: s })),
 ];
 
+const PAYMENT_OPTIONS = [
+  { label: 'All Payments', value: 'ALL' },
+  { label: 'Paid', value: 'PAID' },
+  { label: 'Not Paid', value: 'UNPAID' },
+];
+
 export function InvoiceHistoryScreen({ navigation }) {
-  const { dataVersion, settings } = useApp();
+  const { dataVersion, bumpDataVersion, settings } = useApp();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [paymentFilter, setPaymentFilter] = useState('ALL');
   const [monthFilter, setMonthFilter] = useState('ALL');
   const [dateFilter, setDateFilter] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -44,6 +53,7 @@ export function InvoiceHistoryScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [confirmInvoice, setConfirmInvoice] = useState(null);
 
   const loadInvoices = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
@@ -79,6 +89,12 @@ export function InvoiceHistoryScreen({ navigation }) {
     const q = search.trim().toLowerCase();
     return allInvoices.filter((inv) => {
       if (statusFilter !== 'ALL' && inv.status !== statusFilter) return false;
+      if (
+        paymentFilter !== 'ALL' &&
+        (inv.paymentStatus || 'UNPAID') !== paymentFilter
+      ) {
+        return false;
+      }
       if (monthFilter !== 'ALL' && getMonthKey(inv.invoiceDate) !== monthFilter) {
         return false;
       }
@@ -91,7 +107,7 @@ export function InvoiceHistoryScreen({ navigation }) {
       }
       return true;
     });
-  }, [allInvoices, search, statusFilter, monthFilter, dateFilter]);
+  }, [allInvoices, search, statusFilter, paymentFilter, monthFilter, dateFilter]);
 
   const handleDownload = async (invoice) => {
     setBusyId(invoice.id);
@@ -118,8 +134,29 @@ export function InvoiceHistoryScreen({ navigation }) {
     }
   };
 
+  const handleConfirmPaymentStatus = async () => {
+    if (!confirmInvoice) return;
+    const invoice = confirmInvoice;
+    const nextPaymentStatus = invoice.paymentStatus === 'PAID' ? 'UNPAID' : 'PAID';
+    setBusyId(invoice.id);
+    try {
+      await updateInvoice(invoice.id, {
+        paymentStatus: nextPaymentStatus,
+        paidAt: nextPaymentStatus === 'PAID' ? new Date().toISOString() : null,
+        allowStatusTransitionOnly: true,
+      });
+      setConfirmInvoice(null);
+      bumpDataVersion();
+    } catch (err) {
+      Alert.alert('Update Failed', err.message || 'Unable to update payment status.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const activeFilterCount =
     (statusFilter !== 'ALL' ? 1 : 0) +
+    (paymentFilter !== 'ALL' ? 1 : 0) +
     (monthFilter !== 'ALL' ? 1 : 0) +
     (dateFilter ? 1 : 0);
 
@@ -180,12 +217,23 @@ export function InvoiceHistoryScreen({ navigation }) {
             <View style={styles.twoCol}>
               <View style={styles.col}>
                 <SelectModalField
-                  label="Status"
+                  label="Invoice Status"
                   value={statusFilter}
                   options={STATUS_OPTIONS}
                   onSelect={setStatusFilter}
                 />
               </View>
+              <View style={styles.col}>
+                <SelectModalField
+                  label="Payment Status"
+                  value={paymentFilter}
+                  options={PAYMENT_OPTIONS}
+                  onSelect={setPaymentFilter}
+                />
+              </View>
+            </View>
+
+            <View style={styles.twoCol}>
               <View style={styles.col}>
                 <SelectModalField
                   label="Month / Year"
@@ -194,17 +242,19 @@ export function InvoiceHistoryScreen({ navigation }) {
                   onSelect={setMonthFilter}
                 />
               </View>
+              <View style={styles.col}>
+                <DatePickerField
+                  label="Exact Date (Optional)"
+                  value={dateFilter}
+                  onChange={setDateFilter}
+                />
+              </View>
             </View>
-
-            <DatePickerField
-              label="Exact Date (Optional)"
-              value={dateFilter}
-              onChange={setDateFilter}
-            />
 
             <Pressable
               onPress={() => {
                 setStatusFilter('ALL');
+                setPaymentFilter('ALL');
                 setMonthFilter('ALL');
                 setDateFilter('');
               }}
@@ -303,6 +353,46 @@ export function InvoiceHistoryScreen({ navigation }) {
                     <Text style={styles.quickBtnText}>Duplicate</Text>
                   </Pressable>
 
+                  {item.status !== 'CANCELLED' ? (
+                    <Pressable
+                      style={[
+                        styles.quickBtn,
+                        item.paymentStatus === 'PAID'
+                          ? styles.markUnpaidBtn
+                          : styles.markPaidBtn,
+                      ]}
+                      onPress={() => setConfirmInvoice(item)}
+                      disabled={busyId === item.id}
+                    >
+                      <MaterialCommunityIcons
+                        name={
+                          item.paymentStatus === 'PAID'
+                            ? 'close-circle-outline'
+                            : 'check-decagram-outline'
+                        }
+                        size={15}
+                        color={
+                          item.paymentStatus === 'PAID'
+                            ? colors.brandRed
+                            : colors.success
+                        }
+                      />
+                      <Text
+                        style={[
+                          styles.quickBtnText,
+                          {
+                            color:
+                              item.paymentStatus === 'PAID'
+                                ? colors.brandRed
+                                : colors.success,
+                          },
+                        ]}
+                      >
+                        {item.paymentStatus === 'PAID' ? 'Mark Not Paid' : 'Mark Paid'}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+
                   {item.status === 'DRAFT' ? (
                     <Pressable
                       style={[styles.quickBtn, styles.editDraftBtn]}
@@ -326,6 +416,13 @@ export function InvoiceHistoryScreen({ navigation }) {
           )}
         />
       )}
+
+      <PaymentConfirmModal
+        invoice={confirmInvoice}
+        busy={Boolean(confirmInvoice && busyId === confirmInvoice.id)}
+        onCancel={() => setConfirmInvoice(null)}
+        onConfirm={handleConfirmPaymentStatus}
+      />
     </SafeAreaView>
   );
 }
@@ -424,6 +521,12 @@ const styles = StyleSheet.create({
   },
   editDraftBtn: {
     backgroundColor: colors.warningSoft,
+  },
+  markPaidBtn: {
+    backgroundColor: colors.successSoft,
+  },
+  markUnpaidBtn: {
+    backgroundColor: colors.brandRedSoft,
   },
   quickBtnText: {
     fontSize: 12,

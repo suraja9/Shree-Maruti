@@ -340,6 +340,18 @@ export function buildInvoicePdfHtml(invoice, settings) {
             <td class="kv-label">Dated:</td>
             <td class="kv-val">${escapeHtml(invoice.invoiceDate)}</td>
           </tr>
+          ${
+            invoice.billingPeriodFrom || invoice.billingPeriodTo
+              ? `<tr>
+            <td class="kv-label">Billing Period:</td>
+            <td class="kv-val">${escapeHtml(
+              invoice.billingPeriodFrom && invoice.billingPeriodTo
+                ? `${invoice.billingPeriodFrom} to ${invoice.billingPeriodTo}`
+                : invoice.billingPeriodFrom || invoice.billingPeriodTo
+            )}</td>
+          </tr>`
+              : ''
+          }
           <tr>
             <td class="kv-label">HSN/SAC Code:</td>
             <td class="kv-val">${escapeHtml(invoice.hsnSac)}</td>

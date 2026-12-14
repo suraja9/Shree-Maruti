@@ -5,7 +5,7 @@ import { useWebApp } from '@/context/WebAppContext';
 import { Icon } from './Icons';
 
 export function LoginView() {
-  const { login, settings, backendStatus } = useWebApp();
+  const { login, settings } = useWebApp();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -145,26 +145,6 @@ export function LoginView() {
               Sign In to Workspace
             </button>
           </form>
-
-          <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-[11px] text-slate-500">
-            <div className="flex items-center gap-2">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  backendStatus.state === 'connected'
-                    ? 'bg-[#16804A]'
-                    : 'bg-amber-500'
-                }`}
-              />
-              <span>
-                {backendStatus.state === 'connected'
-                  ? `Shared Backend Online`
-                  : 'Preview Mode (Local Storage)'}
-              </span>
-            </div>
-            <span className="font-mono text-[10px] text-slate-400">
-              {settings.apiConfig.baseUrl}
-            </span>
-          </div>
         </div>
       </div>
     </div>

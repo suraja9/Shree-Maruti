@@ -83,6 +83,16 @@ export function InvoiceDocument({ invoice, settings }) {
               <span className="text-slate-600">Dated:</span>
               <span className="font-bold text-slate-900">{invoice.invoiceDate}</span>
             </div>
+            {invoice.billingPeriodFrom || invoice.billingPeriodTo ? (
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-600">Billing Period:</span>
+                <span className="font-bold text-slate-900">
+                  {invoice.billingPeriodFrom && invoice.billingPeriodTo
+                    ? `${invoice.billingPeriodFrom} to ${invoice.billingPeriodTo}`
+                    : invoice.billingPeriodFrom || invoice.billingPeriodTo}
+                </span>
+              </div>
+            ) : null}
             <div className="flex justify-between">
               <span className="text-slate-600">HSN/SAC Code:</span>
               <span className="font-bold text-slate-900">{invoice.hsnSac}</span>

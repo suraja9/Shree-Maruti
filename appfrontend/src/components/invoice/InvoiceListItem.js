@@ -24,12 +24,26 @@ export function InvoiceListItem({
           <Text style={styles.invoiceNumber}>{invoice.invoiceNumber}</Text>
           <Text style={styles.dateText}>{invoice.invoiceDate}</Text>
         </View>
-        <StatusBadge status={invoice.status} />
+        <View style={styles.badgesWrap}>
+          {invoice.status !== 'CANCELLED' ? (
+            <StatusBadge status={invoice.paymentStatus || 'UNPAID'} />
+          ) : null}
+          <StatusBadge status={invoice.status} />
+        </View>
       </View>
 
       <Text style={styles.customerName} numberOfLines={1}>
         {invoice.customerName}
       </Text>
+
+      {invoice.billingPeriodFrom || invoice.billingPeriodTo ? (
+        <Text style={styles.periodText}>
+          Billing Period:{' '}
+          {invoice.billingPeriodFrom && invoice.billingPeriodTo
+            ? `${invoice.billingPeriodFrom} – ${invoice.billingPeriodTo}`
+            : invoice.billingPeriodFrom || invoice.billingPeriodTo}
+        </Text>
+      ) : null}
 
       <View style={styles.bottomRow}>
         <View>
@@ -81,6 +95,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  badgesWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   invoiceNumber: {
     fontSize: 15,
     fontWeight: '700',
@@ -94,6 +113,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     color: colors.text,
+    marginBottom: 4,
+  },
+  periodText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: colors.primary,
     marginBottom: 8,
   },
   bottomRow: {

@@ -69,6 +69,16 @@ export function InvoicePreviewDocument({ invoice, settings }) {
             <Text style={styles.kvLabel}>Dated:</Text>
             <Text style={styles.kvVal}>{invoice.invoiceDate}</Text>
           </View>
+          {invoice.billingPeriodFrom || invoice.billingPeriodTo ? (
+            <View style={styles.kvRow}>
+              <Text style={styles.kvLabel}>Billing Period:</Text>
+              <Text style={styles.kvVal}>
+                {invoice.billingPeriodFrom && invoice.billingPeriodTo
+                  ? `${invoice.billingPeriodFrom} to ${invoice.billingPeriodTo}`
+                  : invoice.billingPeriodFrom || invoice.billingPeriodTo}
+              </Text>
+            </View>
+          ) : null}
           <View style={styles.kvRow}>
             <Text style={styles.kvLabel}>HSN/SAC:</Text>
             <Text style={styles.kvVal}>{invoice.hsnSac}</Text>

@@ -126,6 +126,14 @@ export function Icon({ name, className = 'h-4 w-4' }) {
           <polyline points="20 6 9 17 4 12" />
         </svg>
       );
+    case 'alert':
+      return (
+        <svg {...common}>
+          <circle cx="12" cy="12" r="9" />
+          <line x1="12" y1="8" x2="12" y2="12" />
+          <line x1="12" y1="16" x2="12.01" y2="16" />
+        </svg>
+      );
     case 'download':
       return (
         <svg {...common}>
@@ -140,6 +148,15 @@ export function Icon({ name, className = 'h-4 w-4' }) {
           <line x1="3" y1="6" x2="21" y2="6" />
           <line x1="3" y1="12" x2="21" y2="12" />
           <line x1="3" y1="18" x2="21" y2="18" />
+        </svg>
+      );
+    case 'ledger':
+      return (
+        <svg {...common}>
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          <line x1="9" y1="7" x2="16" y2="7" />
+          <line x1="9" y1="11" x2="16" y2="11" />
         </svg>
       );
     default:

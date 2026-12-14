@@ -15,6 +15,7 @@ import { DashboardScreen } from '../screens/dashboard/DashboardScreen';
 import { CreateInvoiceScreen } from '../screens/invoices/CreateInvoiceScreen';
 import { InvoiceDetailsScreen } from '../screens/invoices/InvoiceDetailsScreen';
 import { InvoiceHistoryScreen } from '../screens/invoices/InvoiceHistoryScreen';
+import { ClientLedgerScreen } from '../screens/ledger/ClientLedgerScreen';
 import { ReportsScreen } from '../screens/reports/ReportsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { colors, shadows } from '../theme/tokens';
@@ -203,6 +204,11 @@ export function AppNavigator() {
                       ? 'Edit Customer'
                       : 'Customer Details',
               })}
+            />
+            <Stack.Screen
+              name="ClientLedger"
+              component={ClientLedgerScreen}
+              options={{ title: 'Client Ledger' }}
             />
             <Stack.Screen
               name="Settings"

@@ -1,7 +1,12 @@
 import { getMonthKey, getMonthLabel, parseDDMMYYYY } from '../../utils/date';
 import { calculateInvoiceTotals, fromPaise, toPaise } from '../../utils/money';
 import { formatInvoiceNumber } from '../../utils/validators';
-import { INITIAL_CUSTOMERS, INITIAL_INVOICES, INITIAL_SETTINGS } from './mockData';
+import {
+  INITIAL_CUSTOMERS,
+  INITIAL_INVOICES,
+  INITIAL_LEDGER_PAYMENTS,
+  INITIAL_SETTINGS,
+} from './mockData';
 
 const clone = (obj) => JSON.parse(JSON.stringify(obj));
 
@@ -9,6 +14,7 @@ export const mockStore = {
   settings: clone(INITIAL_SETTINGS),
   customers: clone(INITIAL_CUSTOMERS),
   invoices: clone(INITIAL_INVOICES),
+  ledgerPayments: clone(INITIAL_LEDGER_PAYMENTS),
 };
 
 export function getNextMockInvoiceNumber() {
@@ -26,8 +32,13 @@ export function rebuildInvoiceWithTotals(payload) {
     payload.taxConfig,
     payload.overrideTaxablePaise ?? null
   );
+  const paymentStatus = payload.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID';
   return {
     ...payload,
+    billingPeriodFrom: String(payload.billingPeriodFrom || '').trim(),
+    billingPeriodTo: String(payload.billingPeriodTo || '').trim(),
+    paymentStatus,
+    paidAt: paymentStatus === 'PAID' ? payload.paidAt || new Date().toISOString() : null,
     ...totals,
     shipmentCount:
       Array.isArray(payload.shipments) && payload.shipments.length > 0
@@ -104,6 +115,17 @@ export function computeDashboardSummary() {
     .sort((a, b) => parseDDMMYYYY(b.invoiceDate) - parseDDMMYYYY(a.invoiceDate))
     .slice(0, 5);
 
+  const paidInvoices = activeInvoices.filter((inv) => inv.paymentStatus === 'PAID');
+  const unpaidInvoices = activeInvoices.filter((inv) => inv.paymentStatus !== 'PAID');
+  const paidAmountPaise = paidInvoices.reduce(
+    (sum, inv) => sum + (inv.grandTotalPaise ?? toPaise(inv.grandTotal)),
+    0
+  );
+  const unpaidAmountPaise = unpaidInvoices.reduce(
+    (sum, inv) => sum + (inv.grandTotalPaise ?? toPaise(inv.grandTotal)),
+    0
+  );
+
   return {
     summary: {
       totalInvoicedAmount: fromPaise(totalInvoicedPaise),
@@ -111,6 +133,10 @@ export function computeDashboardSummary() {
       totalInvoices: activeInvoices.length,
       totalCustomers: mockStore.customers.filter((c) => c.isActive).length,
       currentMonthLabel: getMonthLabel(currentMonthKey),
+      paidAmount: fromPaise(paidAmountPaise),
+      unpaidAmount: fromPaise(unpaidAmountPaise),
+      paidCount: paidInvoices.length,
+      unpaidCount: unpaidInvoices.length,
     },
     monthlyTrend,
     customerRevenue,

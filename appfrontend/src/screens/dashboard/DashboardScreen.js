@@ -2,17 +2,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useIsFocused } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  Easing,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Animated, Easing, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SummaryCard } from '../../components/cards/SummaryCard';
 import {
@@ -20,9 +10,11 @@ import {
   InvoiceCountBarChart,
   RevenueTrendChart,
 } from '../../components/charts/NativeCharts';
+import { PaymentConfirmModal } from '../../components/common/PaymentConfirmModal';
 import { StateMessage } from '../../components/common/StateMessage';
 import { InvoiceListItem } from '../../components/invoice/InvoiceListItem';
 import { useApp } from '../../hooks/useApp';
+import { updateInvoice } from '../../services/invoice/invoiceService';
 import { getDashboardSummary } from '../../services/reports/reportsService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { formatINR } from '../../utils/money';
@@ -39,12 +31,14 @@ const CHART_TABS = [
 export function DashboardScreen({ navigation }) {
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
-  const { dataVersion, settings, user } = useApp();
+  const { dataVersion, bumpDataVersion, settings, user } = useApp();
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
   const [chartTab, setChartTab] = useState('ALL');
+  const [confirmInvoice, setConfirmInvoice] = useState(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
 
   const contentOpacity = useRef(new Animated.Value(0.35)).current;
   const contentY = useRef(new Animated.Value(18)).current;
@@ -83,6 +77,26 @@ export function DashboardScreen({ navigation }) {
   useEffect(() => {
     loadDashboard();
   }, [loadDashboard, dataVersion]);
+
+  const handleConfirmPaymentStatus = async () => {
+    if (!confirmInvoice) return;
+    const nextPaymentStatus =
+      confirmInvoice.paymentStatus === 'PAID' ? 'UNPAID' : 'PAID';
+    setPaymentBusy(true);
+    try {
+      await updateInvoice(confirmInvoice.id, {
+        paymentStatus: nextPaymentStatus,
+        paidAt: nextPaymentStatus === 'PAID' ? new Date().toISOString() : null,
+        allowStatusTransitionOnly: true,
+      });
+      setConfirmInvoice(null);
+      bumpDataVersion();
+    } catch (err) {
+      Alert.alert('Update Failed', err.message || 'Unable to update payment status.');
+    } finally {
+      setPaymentBusy(false);
+    }
+  };
 
   const summary = data?.summary || {};
   const monthlyTrend = data?.monthlyTrend || [];
@@ -229,6 +243,24 @@ export function DashboardScreen({ navigation }) {
                   tintColor={colors.primarySoft}
                   style={styles.gridItem}
                 />
+                <SummaryCard
+                  title="Paid Invoices"
+                  value={formatINR(summary.paidAmount || 0)}
+                  subtitle={`${summary.paidCount || 0} bills paid`}
+                  icon="check-decagram-outline"
+                  accentColor={colors.success}
+                  tintColor={colors.successSoft}
+                  style={styles.gridItem}
+                />
+                <SummaryCard
+                  title="Not Paid"
+                  value={formatINR(summary.unpaidAmount || 0)}
+                  subtitle={`${summary.unpaidCount || 0} bills pending`}
+                  icon="clock-alert-outline"
+                  accentColor={colors.brandRed}
+                  tintColor={colors.brandRedSoft}
+                  style={styles.gridItem}
+                />
               </View>
 
               {/* INVOICED REVENUE NOTICE */}
@@ -255,6 +287,17 @@ export function DashboardScreen({ navigation }) {
                     color={colors.primary}
                   />
                   <Text style={styles.quickChipText}>New Invoice</Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.quickChip, shadows.card]}
+                  onPress={() => navigation.navigate('ClientLedger')}
+                >
+                  <MaterialCommunityIcons
+                    name="book-open-variant-outline"
+                    size={16}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.quickChipText}>Client Ledger</Text>
                 </Pressable>
                 <Pressable
                   style={[styles.quickChip, shadows.card]}
@@ -371,6 +414,48 @@ export function DashboardScreen({ navigation }) {
                     onPress={() =>
                       navigation.navigate('InvoiceDetails', { invoiceId: inv.id })
                     }
+                    actions={
+                      inv.status !== 'CANCELLED' ? (
+                        <Pressable
+                          style={[
+                            styles.quickPayBtn,
+                            inv.paymentStatus === 'PAID'
+                              ? styles.quickPayUnpaid
+                              : styles.quickPayPaid,
+                          ]}
+                          onPress={() => setConfirmInvoice(inv)}
+                        >
+                          <MaterialCommunityIcons
+                            name={
+                              inv.paymentStatus === 'PAID'
+                                ? 'close-circle-outline'
+                                : 'check-decagram-outline'
+                            }
+                            size={15}
+                            color={
+                              inv.paymentStatus === 'PAID'
+                                ? colors.brandRed
+                                : colors.success
+                            }
+                          />
+                          <Text
+                            style={[
+                              styles.quickPayText,
+                              {
+                                color:
+                                  inv.paymentStatus === 'PAID'
+                                    ? colors.brandRed
+                                    : colors.success,
+                              },
+                            ]}
+                          >
+                            {inv.paymentStatus === 'PAID'
+                              ? 'Mark Not Paid'
+                              : 'Mark Paid'}
+                          </Text>
+                        </Pressable>
+                      ) : null
+                    }
                   />
                 ))
               )}
@@ -378,6 +463,13 @@ export function DashboardScreen({ navigation }) {
           )}
         </Animated.View>
       </ScrollView>
+
+      <PaymentConfirmModal
+        invoice={confirmInvoice}
+        busy={paymentBusy}
+        onCancel={() => setConfirmInvoice(null)}
+        onConfirm={handleConfirmPaymentStatus}
+      />
     </View>
   );
 }
@@ -616,5 +708,23 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: colors.primary,
+  },
+  quickPayBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+  },
+  quickPayPaid: {
+    backgroundColor: colors.successSoft,
+  },
+  quickPayUnpaid: {
+    backgroundColor: colors.brandRedSoft,
+  },
+  quickPayText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

@@ -2,6 +2,8 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import os from 'os';
+import { connectDatabase, getDatabaseStatus } from './db.js';
+import { v1Router } from './routes/v1.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -33,19 +35,24 @@ function getLanAddresses() {
 app.get('/', (_req, res) => {
   res.json({
     ok: true,
-    message: 'Default Node.js backend is running',
+    message: 'Shree Maruti Node.js backend is running',
+    database: getDatabaseStatus(),
     endpoints: ['/api/health', '/api/items'],
   });
 });
 
 app.get('/api/health', (_req, res) => {
+  const database = getDatabaseStatus();
   res.json({
     ok: true,
-    service: 'default-node-backend',
+    service: 'shree-maruti-backend',
+    database,
     uptimeSeconds: Math.floor(process.uptime()),
     timestamp: new Date().toISOString(),
   });
 });
+
+app.use('/api/v1', v1Router);
 
 app.get('/api/items', (_req, res) => {
   res.json({ ok: true, items });
@@ -77,10 +84,24 @@ app.delete('/api/items/:id', (req, res) => {
   return res.json({ ok: true, removed });
 });
 
-app.listen(PORT, HOST, () => {
-  const lanIps = getLanAddresses();
-  console.log(`Server listening on http://localhost:${PORT}`);
-  for (const ip of lanIps) {
-    console.log(`LAN URL (for Expo Go on phone): http://${ip}:${PORT}`);
-  }
+app.use((err, _req, res, _next) => {
+  console.error('[API Error]', err);
+  res.status(err.status || 500).json({
+    ok: false,
+    error: err?.message || 'Internal server error',
+  });
 });
+
+async function startServer() {
+  await connectDatabase();
+
+  app.listen(PORT, HOST, () => {
+    const lanIps = getLanAddresses();
+    console.log(`Server listening on http://localhost:${PORT}`);
+    for (const ip of lanIps) {
+      console.log(`LAN URL (for Expo Go on phone): http://${ip}:${PORT}`);
+    }
+  });
+}
+
+startServer();
