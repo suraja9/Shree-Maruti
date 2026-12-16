@@ -1,9 +1,12 @@
 {
-  "name": "backend",
+  "name": "shree-maruti-backend",
   "version": "1.0.0",
-  "description": "Default Node.js Express backend server",
-  "main": "src/server.js",
+  "description": "Shree Maruti Invoice & Ledger Backend API (Express + MongoDB)",
+  "main": "server.js",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",

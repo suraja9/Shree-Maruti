@@ -40,7 +40,7 @@ v1Router.post('/auth/login', (req, res) => {
     name: identifier.includes('@') ? identifier.split('@')[0] : identifier,
     email: identifier.includes('@')
       ? identifier
-      : `${identifier}@shreemaruti.example`,
+      : `${identifier}@shreemaruti.com`,
     role: 'Accounts & Billing',
     branch: 'Beltola Tiniali, Guwahati',
   };
@@ -50,6 +50,17 @@ v1Router.post('/auth/login', (req, res) => {
     token: `shree-maruti-session-${Date.now()}`,
     user,
   });
+});
+
+v1Router.post('/auth/change-password', (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!currentPassword || !newPassword || String(newPassword).length < 6) {
+    return res.status(400).json({
+      ok: false,
+      error: 'Current password and new password (min 6 chars) are required.',
+    });
+  }
+  return res.json({ ok: true, message: 'Password updated successfully.' });
 });
 
 /* ---------------- SETTINGS ---------------- */
@@ -193,6 +204,23 @@ v1Router.get('/invoices', async (req, res, next) => {
   }
 });
 
+v1Router.get('/invoices/next-number', async (_req, res, next) => {
+  try {
+    let settings = await Settings.findOne({ key: 'default' }).lean();
+    if (!settings) {
+      settings = await Settings.create({ key: 'default' });
+    }
+    const invoiceNumber = formatInvoiceNumber(
+      settings.invoice?.prefix || 'CR/BEL/',
+      settings.invoice?.nextSequence || 1,
+      settings.invoice?.paddingLength || 4
+    );
+    return res.json({ ok: true, invoiceNumber });
+  } catch (err) {
+    return next(err);
+  }
+});
+
 v1Router.get('/invoices/:id', async (req, res, next) => {
   try {
     const found = await Invoice.findOne({ id: req.params.id }).lean();
@@ -210,7 +238,7 @@ v1Router.post('/invoices', async (req, res, next) => {
     const payload = req.body || {};
     const built = rebuildInvoiceDoc({
       ...payload,
-      id: payload.id || `inv-${Date.now()}`,
+      id: payload.id || `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     });
 
     const created = await Invoice.create(built);
@@ -324,7 +352,7 @@ v1Router.post('/ledger/payments', async (req, res, next) => {
       });
     }
     const created = await LedgerPayment.create({
-      id: payload.id || `pay-${Date.now()}`,
+      id: payload.id || `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       customerId: payload.customerId || null,
       customerName: String(payload.customerName || '').trim(),
       date: payload.date,

@@ -51,10 +51,28 @@ export function percentOfPaise(basePaise, ratePercent) {
 }
 
 export function calculateInvoiceTotals(shipments = [], taxConfig = {}) {
-  const taxablePaise = (shipments || []).reduce(
+  const freightPaise = (shipments || []).reduce(
     (sum, row) => sum + toPaise(row.amount),
     0
   );
+  const fuelType = taxConfig.fuelChargeType === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
+  const fuelEnabled =
+    taxConfig.fuelChargeEnabled !== undefined
+      ? Boolean(taxConfig.fuelChargeEnabled)
+      : Number(taxConfig.fuelCharges ?? taxConfig.fuelChargeRate ?? 0) > 0;
+
+  let fuelChargesPaise = 0;
+  let fuelChargeRate = 0;
+  if (fuelEnabled) {
+    if (fuelType === 'PERCENT') {
+      fuelChargeRate = Math.max(0, Number(taxConfig.fuelChargeRate ?? 0) || 0);
+      fuelChargesPaise = percentOfPaise(freightPaise, fuelChargeRate);
+    } else {
+      fuelChargesPaise = Math.max(0, toPaise(taxConfig.fuelCharges ?? 0));
+    }
+  }
+
+  const taxablePaise = freightPaise + fuelChargesPaise;
   const taxMode = taxConfig.taxMode === 'IGST' ? 'IGST' : 'CGST_SGST';
 
   let cgstPaise = 0;
@@ -72,12 +90,19 @@ export function calculateInvoiceTotals(shipments = [], taxConfig = {}) {
   const grandTotalPaise = taxablePaise + totalTaxPaise;
 
   return {
+    freightPaise,
+    fuelChargesPaise,
+    fuelChargeEnabled: fuelEnabled && fuelChargesPaise > 0,
+    fuelChargeType: fuelType,
+    fuelChargeRate,
     taxablePaise,
     cgstPaise,
     sgstPaise,
     igstPaise,
     totalTaxPaise,
     grandTotalPaise,
+    freightAmount: fromPaise(freightPaise),
+    fuelCharges: fromPaise(fuelChargesPaise),
     taxableValue: fromPaise(taxablePaise),
     cgstAmount: fromPaise(cgstPaise),
     sgstAmount: fromPaise(sgstPaise),
@@ -92,10 +117,21 @@ export function formatInvoiceNumber(prefix = 'CR/BEL/', sequence = 1, padding = 
 }
 
 export function rebuildInvoiceDoc(raw) {
-  const totals = calculateInvoiceTotals(raw.shipments || [], raw.taxConfig);
+  const mergedTaxConfig = {
+    ...(raw.taxConfig || {}),
+    fuelChargeEnabled:
+      raw.taxConfig?.fuelChargeEnabled ??
+      raw.fuelChargeEnabled ??
+      Number(raw.fuelCharges ?? raw.taxConfig?.fuelCharges ?? 0) > 0,
+    fuelChargeType: raw.taxConfig?.fuelChargeType || raw.fuelChargeType || 'AMOUNT',
+    fuelChargeRate: raw.taxConfig?.fuelChargeRate ?? raw.fuelChargeRate ?? 0,
+    fuelCharges: raw.taxConfig?.fuelCharges ?? raw.fuelCharges ?? 0,
+  };
+  const totals = calculateInvoiceTotals(raw.shipments || [], mergedTaxConfig);
   const paymentStatus = raw.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID';
   return {
     ...raw,
+    taxConfig: mergedTaxConfig,
     billingPeriodFrom: String(raw.billingPeriodFrom || '').trim(),
     billingPeriodTo: String(raw.billingPeriodTo || '').trim(),
     paymentStatus,

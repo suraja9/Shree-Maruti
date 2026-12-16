@@ -7,7 +7,7 @@ export const DEFAULT_COMPANY_SETTINGS = {
   stateCode: '18',
   stateName: 'Assam',
   phone: '+91 98640 00000',
-  email: 'billing@shreemaruti.example',
+  email: 'accounts@shreemaruti.com',
 };
 
 export const DEFAULT_BANK_SETTINGS = {

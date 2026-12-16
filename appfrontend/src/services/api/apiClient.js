@@ -2,16 +2,28 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { STORAGE_KEYS } from '../../constants/endpoints';
 
+const PROD_API_URL = 'https://perky-cyan-tiger-71.hostingersite.com';
+
+export function resolveDefaultApiUrl() {
+  const configured = process.env.EXPO_PUBLIC_API_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, '');
+  }
+
+  return PROD_API_URL;
+}
+
 let unauthorizedHandler = null;
-let runtimeBaseUrl = process.env.EXPO_PUBLIC_API_URL?.trim() || '';
-let runtimeUseMockMode = !runtimeBaseUrl || process.env.EXPO_PUBLIC_USE_MOCK !== 'false';
+let runtimeBaseUrl = resolveDefaultApiUrl();
+let runtimeUseMockMode =
+  process.env.EXPO_PUBLIC_USE_MOCK === 'true' || !runtimeBaseUrl;
 
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
 }
 
 export function configureApiConnection({ baseUrl, useMockMode }) {
-  if (typeof baseUrl === 'string') {
+  if (typeof baseUrl === 'string' && baseUrl.trim()) {
     runtimeBaseUrl = baseUrl.trim().replace(/\/+$/, '');
   }
   if (typeof useMockMode === 'boolean') {

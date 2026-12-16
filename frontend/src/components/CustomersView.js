@@ -95,7 +95,7 @@ export function CustomersView() {
           <button
             type="button"
             onClick={() => setShowInactive((p) => !p)}
-            className={`rounded-xl border px-3 py-2 text-xs font-semibold ${
+            className={`shrink-0 whitespace-nowrap rounded-xl border px-3 py-2 text-xs font-semibold ${
               !showInactive
                 ? 'border-[#173B78] bg-[#EBF0F8] text-[#173B78]'
                 : 'border-slate-300 bg-white text-slate-700'
@@ -113,7 +113,7 @@ export function CustomersView() {
             setFormError('');
             setEditing({ ...EMPTY_FORM });
           }}
-          className="rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
+          className="shrink-0 whitespace-nowrap rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
         >
           + Add Customer
         </button>

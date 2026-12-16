@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS = {
     pan: 'BDNPK9885Q',
     stateCode: '18',
     phone: '+91 98640 00000',
-    email: 'billing@shreemaruti.example',
+    email: 'accounts@shreemaruti.com',
   },
   bank: {
     accountName: 'Shree Maruti',
@@ -28,8 +28,10 @@ export const DEFAULT_SETTINGS = {
     termsNote: 'Subject to Guwahati Jurisdiction. E. & O.E.',
   },
   apiConfig: {
-    baseUrl: process.env.NEXT_PUBLIC_API_URL?.trim() || 'http://localhost:3000',
-    useMockMode: true,
+    baseUrl:
+      process.env.NEXT_PUBLIC_API_URL?.trim() ||
+      'https://perky-cyan-tiger-71.hostingersite.com',
+    useMockMode: false,
   },
 };
 

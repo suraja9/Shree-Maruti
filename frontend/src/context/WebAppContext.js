@@ -190,7 +190,7 @@ export function WebAppProvider({ children }) {
     const nextUser = {
       id: 'user-1',
       name: clean.includes('@') ? clean.split('@')[0] : clean,
-      email: clean.includes('@') ? clean : `${clean}@shreemaruti.example`,
+      email: clean.includes('@') ? clean : `${clean}@shreemaruti.com`,
       role: 'Accounts & Billing',
       branch: 'Beltola Tiniali, Guwahati',
       rememberMe: Boolean(rememberMe),
@@ -245,7 +245,7 @@ export function WebAppProvider({ children }) {
 
     const created = rebuildInvoice({
       ...payload,
-      id: `inv-${Date.now()}`,
+      id: payload.id || `inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       paymentStatus: payload.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID',
       paidAt: payload.paymentStatus === 'PAID' ? payload.paidAt || new Date().toISOString() : null,
       createdAt: new Date().toISOString(),
@@ -300,7 +300,7 @@ export function WebAppProvider({ children }) {
       throw new Error('Enter a valid payment amount greater than 0.');
     }
     const created = {
-      id: `pay-${Date.now()}`,
+      id: payload.id || `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       customerId: payload.customerId || null,
       customerName: String(payload.customerName || '').trim(),
       date: payload.date,

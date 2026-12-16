@@ -9,8 +9,10 @@ export const INITIAL_SETTINGS = {
   bank: { ...DEFAULT_BANK_SETTINGS },
   invoice: { ...DEFAULT_INVOICE_SETTINGS },
   apiConfig: {
-    baseUrl: process.env.EXPO_PUBLIC_API_URL || '',
-    useMockMode: true,
+    baseUrl:
+      process.env.EXPO_PUBLIC_API_URL?.trim() ||
+      'https://perky-cyan-tiger-71.hostingersite.com',
+    useMockMode: process.env.EXPO_PUBLIC_USE_MOCK === 'true',
   },
 };
 

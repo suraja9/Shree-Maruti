@@ -19,7 +19,7 @@ export const SEED_SETTINGS = {
     stateCode: '18',
     stateName: 'Assam',
     phone: '+91 98640 00000',
-    email: 'billing@shreemaruti.example',
+    email: 'accounts@shreemaruti.com',
   },
   bank: {
     accountName: 'Shree Maruti',

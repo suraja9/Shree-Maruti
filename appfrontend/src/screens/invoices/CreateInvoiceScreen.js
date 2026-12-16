@@ -9,6 +9,7 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   View,
 } from 'react-native';
@@ -27,10 +28,9 @@ import {
   getNextInvoiceNumber,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
-import { addLedgerPayment } from '../../services/ledger/ledgerService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { formatDateDDMMYYYY, parseDDMMYYYY } from '../../utils/date';
-import { parseBulkExcelWorkbook } from '../../utils/excelImport';
+import { parseShipmentExcelWorkbook } from '../../utils/excelImport';
 import { calculateInvoiceTotals, formatINR } from '../../utils/money';
 import { isPositiveNumber, isValidGstin } from '../../utils/validators';
 
@@ -129,6 +129,40 @@ export function CreateInvoiceScreen({ route, navigation }) {
         18
     )
   );
+  const [fuelChargeEnabled, setFuelChargeEnabled] = useState(() => {
+    const existingFuel = Number(
+      editInvoice?.fuelCharges ??
+        duplicateFrom?.fuelCharges ??
+        editInvoice?.taxConfig?.fuelCharges ??
+        duplicateFrom?.taxConfig?.fuelCharges ??
+        0
+    );
+    return (
+      Boolean(
+        editInvoice?.fuelChargeEnabled ??
+          duplicateFrom?.fuelChargeEnabled ??
+          editInvoice?.taxConfig?.fuelChargeEnabled ??
+          duplicateFrom?.taxConfig?.fuelChargeEnabled
+      ) || existingFuel > 0
+    );
+  });
+  const [fuelChargeType, setFuelChargeType] = useState(
+    editInvoice?.fuelChargeType ||
+      duplicateFrom?.fuelChargeType ||
+      editInvoice?.taxConfig?.fuelChargeType ||
+      duplicateFrom?.taxConfig?.fuelChargeType ||
+      'AMOUNT'
+  );
+  const [fuelChargeInput, setFuelChargeInput] = useState(() => {
+    const src = editInvoice || duplicateFrom;
+    if (!src) return '';
+    const mode = src.fuelChargeType || src.taxConfig?.fuelChargeType || 'AMOUNT';
+    const rawVal =
+      mode === 'PERCENT'
+        ? src.fuelChargeRate ?? src.taxConfig?.fuelChargeRate ?? 0
+        : src.fuelCharges ?? src.taxConfig?.fuelCharges ?? 0;
+    return Number(rawVal) > 0 ? String(rawVal) : '';
+  });
 
   const [shipments, setShipments] = useState(() => {
     const source = editInvoice?.shipments || duplicateFrom?.shipments;
@@ -146,7 +180,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
   const [shipmentErrors, setShipmentErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [excelImportState, setExcelImportState] = useState(null);
-  const [bulkBusy, setBulkBusy] = useState(false);
+  const [shipmentPage, setShipmentPage] = useState(1);
 
   useEffect(() => {
     let mounted = true;
@@ -230,11 +264,11 @@ export function CreateInvoiceScreen({ route, navigation }) {
         const base64 = await pickedFile.base64();
         workbook = XLSX.read(base64, { type: 'base64', cellDates: true });
       }
-      const parsed = parseBulkExcelWorkbook(workbook);
-      setExcelImportState({ parsed, fileName: asset.name || 'Excel Sheet' });
+      const parsed = parseShipmentExcelWorkbook(workbook);
+      setExcelImportState({ parsed, fileName: asset.name || 'Consignment Sheet' });
     } catch (err) {
       Alert.alert(
-        'Excel Import Error',
+        'Consignment Import Error',
         err.message || 'Could not read the selected Excel file.'
       );
     }
@@ -242,58 +276,58 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   const handleApplyExcelToForm = ({
     customerId: nextCustId,
-    invoiceNumber: nextInvNo,
-    invoiceDate: nextInvDate,
     billingPeriodFrom: nextFrom,
     billingPeriodTo: nextTo,
     shipments: nextShipments,
+    insertMode = 'REPLACE',
   }) => {
     if (nextCustId) {
       const cust = customers.find((c) => c.id === nextCustId);
       if (cust) applyCustomerDetails(cust);
     }
-    if (nextInvNo) setInvoiceNumber(nextInvNo);
-    if (nextInvDate) setInvoiceDate(nextInvDate);
-    if (nextFrom) setBillingPeriodFrom(nextFrom);
-    if (nextTo) setBillingPeriodTo(nextTo);
+    let totalCount = nextShipments?.length || 0;
     if (Array.isArray(nextShipments) && nextShipments.length > 0) {
-      setShipments(nextShipments);
+      if (insertMode === 'APPEND') {
+        const keptExisting = shipments.filter(
+          (s) => String(s.docketNumber || '').trim() || Number(s.amount) > 0
+        );
+        const merged = [...keptExisting, ...nextShipments].map((s, idx) => ({
+          ...s,
+          serialNumber: idx + 1,
+        }));
+        totalCount = merged.length;
+        setShipments(merged);
+        const dates = merged
+          .map((s) => s.date)
+          .filter(Boolean)
+          .sort((a, b) => parseDDMMYYYY(a) - parseDDMMYYYY(b));
+        if (dates.length > 0) {
+          setBillingPeriodFrom(dates[0]);
+          setBillingPeriodTo(dates[dates.length - 1]);
+        }
+      } else {
+        setShipments(nextShipments);
+        if (nextFrom) setBillingPeriodFrom(nextFrom);
+        if (nextTo) setBillingPeriodTo(nextTo);
+      }
+      setShipmentPage(1);
     }
     setExcelImportState(null);
     Alert.alert(
-      'Rows Loaded',
-      `Filled ${nextShipments?.length || 0} row(s) into this invoice. Review details and tap Preview Invoice.`
+      'Consignments Loaded',
+      `Filled ${nextShipments?.length || 0} row(s) (${totalCount} total in invoice). Review GST & tap Preview Invoice.`
     );
   };
 
-  const handleBulkCreateFromExcel = async ({ invoices: invList, receipts }) => {
-    setBulkBusy(true);
-    try {
-      for (const invPayload of invList) {
-        await createInvoice(invPayload);
-      }
-      for (const recPayload of receipts) {
-        await addLedgerPayment(recPayload);
-      }
-      bumpDataVersion();
-      setExcelImportState(null);
-      Alert.alert(
-        'Bulk Import Complete',
-        `Imported ${invList.length} invoice(s) and ${receipts.length} payment receipt(s).`,
-        [{ text: 'View Invoices', onPress: () => navigation.navigate('Invoices') }]
-      );
-    } catch (err) {
-      Alert.alert('Bulk Import Failed', err.message || 'Unable to import invoices.');
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
   const handleAddShipment = () => {
-    setShipments((prev) => [
-      ...prev,
-      createEmptyShipment(invoiceDate || todayStr, prev.length),
-    ]);
+    setShipments((prev) => {
+      const next = [
+        ...prev,
+        createEmptyShipment(invoiceDate || todayStr, prev.length),
+      ];
+      setShipmentPage(Math.max(1, Math.ceil(next.length / 20)));
+      return next;
+    });
   };
 
   const handleUpdateShipment = (index, field, value) => {
@@ -327,8 +361,12 @@ export function CreateInvoiceScreen({ route, navigation }) {
         cgstRate: Number(cgstRate) || 0,
         sgstRate: Number(sgstRate) || 0,
         igstRate: Number(igstRate) || 0,
+        fuelChargeEnabled,
+        fuelChargeType,
+        fuelChargeRate: fuelChargeType === 'PERCENT' ? Number(fuelChargeInput) || 0 : 0,
+        fuelCharges: fuelChargeType === 'AMOUNT' ? Number(fuelChargeInput) || 0 : 0,
       }),
-    [shipments, taxMode, cgstRate, sgstRate, igstRate]
+    [shipments, taxMode, cgstRate, sgstRate, igstRate, fuelChargeEnabled, fuelChargeType, fuelChargeInput]
   );
 
   const handleAutoBillingPeriod = () => {
@@ -360,6 +398,13 @@ export function CreateInvoiceScreen({ route, navigation }) {
     if (!hsnSac.trim()) nextErrors.hsnSac = 'HSN/SAC code is required.';
     if (customerGstin.trim() && !isValidGstin(customerGstin)) {
       nextErrors.customerGstin = 'Enter a valid 15-character GSTIN.';
+    }
+    if (
+      fuelChargeEnabled &&
+      fuelChargeInput.trim() !== '' &&
+      (!Number.isFinite(Number(fuelChargeInput)) || Number(fuelChargeInput) < 0)
+    ) {
+      nextErrors.fuelChargeInput = 'Enter a valid fuel charge >= 0.';
     }
 
     const nextShpErrors = {};
@@ -405,6 +450,10 @@ export function CreateInvoiceScreen({ route, navigation }) {
       cgstRate: Number(cgstRate) || 0,
       sgstRate: Number(sgstRate) || 0,
       igstRate: Number(igstRate) || 0,
+      fuelChargeEnabled: Boolean(fuelChargeEnabled && totals.fuelCharges > 0),
+      fuelChargeType,
+      fuelChargeRate: fuelChargeEnabled && fuelChargeType === 'PERCENT' ? Number(fuelChargeInput) || 0 : 0,
+      fuelCharges: totals.fuelCharges || 0,
     },
     shipments: shipments.map((s, idx) => ({
       ...s,
@@ -441,7 +490,9 @@ export function CreateInvoiceScreen({ route, navigation }) {
       bumpDataVersion();
       Alert.alert(
         targetStatus === 'DRAFT' ? 'Draft Saved' : 'Invoice Finalized',
-        `Invoice ${saved.invoiceNumber} has been saved.`,
+        targetStatus === 'DRAFT'
+          ? `Invoice ${saved.invoiceNumber} has been saved as draft.`
+          : `Invoice ${saved.invoiceNumber} saved and automatically added to Client Ledger.`,
         [
           {
             text: 'View Invoice',
@@ -513,13 +564,13 @@ export function CreateInvoiceScreen({ route, navigation }) {
         {!isEditingDraft ? (
           <View style={[styles.bulkCard, shadows.card]}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.bulkTitle}>Bulk Upload from Excel</Text>
+              <Text style={styles.bulkTitle}>Bulk Upload Client Consignments</Text>
               <Text style={styles.bulkSub}>
-                Import Tally sheet (Date, Particulars, Vch Type, Vch No., Debit, Credit) or Shipment rows.
+                Have 100+ consignments? Upload this client&apos;s Excel sheet (Date, Docket No, Weight, Destination, Mode, Remarks, Amount) to fill all rows at once.
               </Text>
             </View>
             <AppButton
-              title="Upload Excel"
+              title="Upload Sheet"
               icon="file-excel-outline"
               size="sm"
               onPress={handlePickExcelFile}
@@ -653,7 +704,7 @@ export function CreateInvoiceScreen({ route, navigation }) {
           <View>
             <Text style={styles.sectionBadge}>SECTION B</Text>
             <Text style={styles.sectionTitle}>
-              Shipment Details ({shipments.length})
+              Shipment Details ({shipments.length}) • {formatINR(totals.freightAmount)}
             </Text>
           </View>
           <AppButton
@@ -664,19 +715,58 @@ export function CreateInvoiceScreen({ route, navigation }) {
           />
         </View>
 
-        {shipments.map((shipment, idx) => (
-          <ShipmentCard
-            key={shipment.id}
-            shipment={shipment}
-            index={idx}
-            errors={shipmentErrors[idx] || {}}
-            onChangeField={(field, value) =>
-              handleUpdateShipment(idx, field, value)
-            }
-            onRemove={() => handleRemoveShipment(idx)}
-            canRemove={shipments.length > 1}
-          />
-        ))}
+        {shipments.length > 20 ? (
+          <View style={styles.pagerBar}>
+            <Pressable
+              disabled={shipmentPage <= 1}
+              onPress={() => setShipmentPage((p) => Math.max(1, p - 1))}
+              style={[styles.pagerBtn, shipmentPage <= 1 && styles.pagerBtnDisabled]}
+            >
+              <Text style={styles.pagerBtnText}>‹ Prev</Text>
+            </Pressable>
+            <Text style={styles.pagerInfo}>
+              Showing {Math.min(shipments.length, (shipmentPage - 1) * 20 + 1)}–
+              {Math.min(shipments.length, shipmentPage * 20)} of {shipments.length}
+            </Text>
+            <Pressable
+              disabled={shipmentPage >= Math.ceil(shipments.length / 20)}
+              onPress={() =>
+                setShipmentPage((p) =>
+                  Math.min(Math.ceil(shipments.length / 20), p + 1)
+                )
+              }
+              style={[
+                styles.pagerBtn,
+                shipmentPage >= Math.ceil(shipments.length / 20) &&
+                  styles.pagerBtnDisabled,
+              ]}
+            >
+              <Text style={styles.pagerBtnText}>Next ›</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {shipments
+          .slice(
+            shipments.length > 20 ? (shipmentPage - 1) * 20 : 0,
+            shipments.length > 20 ? shipmentPage * 20 : shipments.length
+          )
+          .map((shipment, localIdx) => {
+            const idx = (shipments.length > 20 ? (shipmentPage - 1) * 20 : 0) + localIdx;
+            return (
+              <ShipmentCard
+                key={shipment.id}
+                shipment={shipment}
+                index={idx}
+                errors={shipmentErrors[idx] || {}}
+                onChangeField={(field, value) =>
+                  handleUpdateShipment(idx, field, value)
+                }
+                onRemove={() => handleRemoveShipment(idx)}
+                canRemove={shipments.length > 1}
+              />
+            );
+          })}
 
         <Pressable style={styles.addMoreRowBtn} onPress={handleAddShipment}>
           <MaterialCommunityIcons
@@ -729,7 +819,90 @@ export function CreateInvoiceScreen({ route, navigation }) {
             />
           )}
 
+          <View style={styles.fuelCard}>
+            <View style={styles.fuelHeaderRow}>
+              <View style={{ flex: 1, paddingRight: spacing.sm }}>
+                <Text style={styles.fuelTitle}>Add Fuel Charges (Optional)</Text>
+                <Text style={styles.fuelSub}>
+                  Keep off for invoices without fuel surcharge.
+                </Text>
+              </View>
+              <Switch
+                value={fuelChargeEnabled}
+                onValueChange={setFuelChargeEnabled}
+                trackColor={{ false: '#CBD5E1', true: colors.primary }}
+                thumbColor={colors.surface}
+              />
+            </View>
+
+            {fuelChargeEnabled ? (
+              <View style={styles.fuelControls}>
+                <View style={styles.fuelModeRow}>
+                  <Pressable
+                    onPress={() => setFuelChargeType('AMOUNT')}
+                    style={[
+                      styles.fuelModeBtn,
+                      fuelChargeType === 'AMOUNT' && styles.fuelModeBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.fuelModeText,
+                        fuelChargeType === 'AMOUNT' && styles.fuelModeTextActive,
+                      ]}
+                    >
+                      Flat Amount (₹)
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setFuelChargeType('PERCENT')}
+                    style={[
+                      styles.fuelModeBtn,
+                      fuelChargeType === 'PERCENT' && styles.fuelModeBtnActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.fuelModeText,
+                        fuelChargeType === 'PERCENT' && styles.fuelModeTextActive,
+                      ]}
+                    >
+                      % of Freight
+                    </Text>
+                  </Pressable>
+                </View>
+                <AppInput
+                  label={
+                    fuelChargeType === 'PERCENT' ? 'Fuel Charge (%)' : 'Fuel Amount (₹)'
+                  }
+                  value={fuelChargeInput}
+                  onChangeText={setFuelChargeInput}
+                  placeholder={fuelChargeType === 'PERCENT' ? 'e.g. 10' : 'e.g. 250'}
+                  keyboardType="decimal-pad"
+                  error={errors.fuelChargeInput}
+                />
+              </View>
+            ) : null}
+          </View>
+
           <View style={styles.calcBox}>
+            {totals.fuelCharges > 0 ? (
+              <>
+                <View style={styles.calcRow}>
+                  <Text style={styles.calcLabel}>Shipment Freight</Text>
+                  <Text style={styles.calcVal}>{formatINR(totals.freightAmount)}</Text>
+                </View>
+                <View style={styles.calcRow}>
+                  <Text style={styles.calcLabel}>
+                    Add Fuel Charges
+                    {totals.fuelChargeType === 'PERCENT' && totals.fuelChargeRate > 0
+                      ? ` (${totals.fuelChargeRate}%)`
+                      : ''}
+                  </Text>
+                  <Text style={styles.calcVal}>{formatINR(totals.fuelCharges)}</Text>
+                </View>
+              </>
+            ) : null}
             <View style={styles.calcRow}>
               <Text style={styles.calcLabel}>Taxable Value</Text>
               <Text style={styles.calcVal}>{formatINR(totals.taxableValue)}</Text>
@@ -765,22 +938,16 @@ export function CreateInvoiceScreen({ route, navigation }) {
         />
       </ScrollView>
 
-      <BulkExcelImportModal
-        parsed={excelImportState?.parsed}
-        fileName={excelImportState?.fileName}
-        customers={customers}
-        initialCustomerId={customerId}
-        taxConfig={{
-          taxMode,
-          cgstRate: Number(cgstRate) || 0,
-          sgstRate: Number(sgstRate) || 0,
-          igstRate: Number(igstRate) || 0,
-        }}
-        busy={bulkBusy}
-        onClose={() => setExcelImportState(null)}
-        onFillCurrentInvoice={handleApplyExcelToForm}
-        onBulkCreateInvoices={handleBulkCreateFromExcel}
-      />
+      {excelImportState ? (
+        <BulkExcelImportModal
+          parsed={excelImportState.parsed}
+          fileName={excelImportState.fileName}
+          customers={customers}
+          initialCustomerId={customerId}
+          onClose={() => setExcelImportState(null)}
+          onFillCurrentInvoice={handleApplyExcelToForm}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }
@@ -948,5 +1115,92 @@ const styles = StyleSheet.create({
     color: colors.secondaryText,
     marginTop: 2,
     lineHeight: 15,
+  },
+  fuelCard: {
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+  },
+  fuelHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  fuelTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  fuelSub: {
+    fontSize: 11,
+    color: colors.secondaryText,
+    marginTop: 2,
+  },
+  fuelControls: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  fuelModeRow: {
+    flexDirection: 'row',
+    gap: spacing.xs,
+    marginBottom: spacing.sm,
+  },
+  fuelModeBtn: {
+    flex: 1,
+    paddingVertical: 8,
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    alignItems: 'center',
+  },
+  fuelModeBtnActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  fuelModeText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  fuelModeTextActive: {
+    color: colors.surface,
+  },
+  pagerBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 8,
+    marginBottom: spacing.sm,
+  },
+  pagerBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primarySoft,
+  },
+  pagerBtnDisabled: {
+    opacity: 0.4,
+  },
+  pagerBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.primary,
+  },
+  pagerInfo: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.secondaryText,
   },
 });

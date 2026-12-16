@@ -95,7 +95,7 @@ export function LoginView() {
                 type="text"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="e.g. billing@shreemaruti.example"
+                placeholder="e.g. accounts@shreemaruti.com"
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#173B78] focus:bg-white focus:ring-2 focus:ring-[#173B78]/15"
               />
             </div>

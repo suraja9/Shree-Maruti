@@ -171,10 +171,21 @@ export function computeReportsData(invoices = [], fromDate = null, toDate = null
 }
 
 export function rebuildInvoice(raw) {
-  const totals = calculateInvoiceTotals(raw.shipments || [], raw.taxConfig);
+  const mergedTaxConfig = {
+    ...(raw.taxConfig || {}),
+    fuelChargeEnabled:
+      raw.taxConfig?.fuelChargeEnabled ??
+      raw.fuelChargeEnabled ??
+      Number(raw.fuelCharges ?? raw.taxConfig?.fuelCharges ?? 0) > 0,
+    fuelChargeType: raw.taxConfig?.fuelChargeType || raw.fuelChargeType || 'AMOUNT',
+    fuelChargeRate: raw.taxConfig?.fuelChargeRate ?? raw.fuelChargeRate ?? 0,
+    fuelCharges: raw.taxConfig?.fuelCharges ?? raw.fuelCharges ?? 0,
+  };
+  const totals = calculateInvoiceTotals(raw.shipments || [], mergedTaxConfig);
   const paymentStatus = raw.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID';
   return {
     ...raw,
+    taxConfig: mergedTaxConfig,
     billingPeriodFrom: String(raw.billingPeriodFrom || '').trim(),
     billingPeriodTo: String(raw.billingPeriodTo || '').trim(),
     paymentStatus,

@@ -6,7 +6,6 @@ import {
   Platform,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
@@ -29,10 +28,6 @@ export function SettingsScreen() {
   const [company, setCompany] = useState(settings.company);
   const [bank, setBank] = useState(settings.bank);
   const [invoiceCfg, setInvoiceCfg] = useState(settings.invoice);
-  const [apiBaseUrl, setApiBaseUrl] = useState(settings.apiConfig?.baseUrl || '');
-  const [useMockMode, setUseMockMode] = useState(
-    settings.apiConfig?.useMockMode ?? true
-  );
   const [saving, setSaving] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -43,8 +38,6 @@ export function SettingsScreen() {
     setCompany(settings.company);
     setBank(settings.bank);
     setInvoiceCfg(settings.invoice);
-    setApiBaseUrl(settings.apiConfig?.baseUrl || '');
-    setUseMockMode(settings.apiConfig?.useMockMode ?? true);
   }, [settings]);
 
   const handleSaveSettings = async () => {
@@ -54,13 +47,6 @@ export function SettingsScreen() {
     }
     if (bank.ifsc && !isValidIfsc(bank.ifsc)) {
       Alert.alert('Invalid IFSC', 'Please enter a valid 11-character IFSC code.');
-      return;
-    }
-    if (!useMockMode && !apiBaseUrl.trim()) {
-      Alert.alert(
-        'Backend URL Required',
-        'Provide your Hostinger backend URL or enable Mock Preview Mode.'
-      );
       return;
     }
 
@@ -76,12 +62,8 @@ export function SettingsScreen() {
           defaultSgstRate: Number(invoiceCfg.defaultSgstRate) || 0,
           defaultIgstRate: Number(invoiceCfg.defaultIgstRate) || 0,
         },
-        apiConfig: {
-          baseUrl: apiBaseUrl.trim().replace(/\/+$/, ''),
-          useMockMode,
-        },
       });
-      Alert.alert('Saved', 'Business, invoice & server settings updated.');
+      Alert.alert('Saved', 'Business & invoice settings updated.');
     } catch (err) {
       Alert.alert('Save Failed', err.message || 'Unable to save settings.');
     } finally {
@@ -126,7 +108,6 @@ export function SettingsScreen() {
             </View>
             <View style={styles.profileInfo}>
               <Text style={styles.profileName}>{user?.name || 'User'}</Text>
-              <Text style={styles.profileMeta}>{user?.email}</Text>
               <Text style={styles.profileMeta}>
                 {user?.role} • {user?.branch}
               </Text>
@@ -332,28 +313,6 @@ export function SettingsScreen() {
           />
         </View>
 
-        {/* HOSTINGER BACKEND CONFIG */}
-        <View style={[styles.card, shadows.card]}>
-          <Text style={styles.cardTitle}>Backend API Configuration (Hostinger)</Text>
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Use Local Mock Mode</Text>
-            <Switch
-              value={useMockMode}
-              onValueChange={setUseMockMode}
-              trackColor={{ false: colors.borderStrong, true: '#93B4E8' }}
-              thumbColor={useMockMode ? colors.primary : '#F1F5F9'}
-            />
-          </View>
-          <AppInput
-            label="Backend Base URL"
-            value={apiBaseUrl}
-            onChangeText={setApiBaseUrl}
-            placeholder="https://api.yourdomain.com"
-            autoCapitalize="none"
-            keyboardType="url"
-          />
-        </View>
-
         <AppButton
           title="Save All Settings"
           icon="content-save-outline"
@@ -427,16 +386,5 @@ const styles = StyleSheet.create({
   },
   col: {
     flex: 1,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.md,
-  },
-  switchLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
   },
 });

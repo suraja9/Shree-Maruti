@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
 import { useWebApp } from '@/context/WebAppContext';
 import {
@@ -10,12 +10,13 @@ import {
   toInputDateValue,
 } from '@/lib/date';
 import {
-  downloadSampleTallyExcel,
-  parseBulkExcelWorkbook,
+  downloadSampleConsignmentsExcel,
+  parseShipmentExcelWorkbook,
 } from '@/lib/excelImport';
 import { calculateInvoiceTotals, formatINR } from '@/lib/money';
 import { isPositiveNumber, isValidGstin } from '@/lib/validators';
 import { BulkExcelImportModal } from './BulkExcelImportModal';
+import { Icon } from './Icons';
 import { InvoiceDocument } from './InvoiceDocument';
 
 function createEmptyRow(defaultDate, index) {
@@ -36,7 +37,6 @@ export function CreateInvoiceView({
   editInvoice = null,
   duplicateFrom = null,
   onSaved,
-  onBulkImported,
   onCancel,
 }) {
   const {
@@ -44,7 +44,6 @@ export function CreateInvoiceView({
     customers,
     saveCustomer,
     saveInvoice,
-    addLedgerPayment,
     getNextInvoiceNumber,
   } = useWebApp();
   const fileInputRef = useRef(null);
@@ -54,6 +53,12 @@ export function CreateInvoiceView({
   const companyStateCode = settings.company.stateCode || '18';
 
   const [step, setStep] = useState('FORM'); // 'FORM' | 'PREVIEW'
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [step]);
   const [invoiceNumber, setInvoiceNumber] = useState(
     editInvoice?.invoiceNumber || getNextInvoiceNumber()
   );
@@ -118,6 +123,40 @@ export function CreateInvoiceView({
         18
     )
   );
+  const [fuelChargeEnabled, setFuelChargeEnabled] = useState(() => {
+    const existingFuel = Number(
+      editInvoice?.fuelCharges ??
+        duplicateFrom?.fuelCharges ??
+        editInvoice?.taxConfig?.fuelCharges ??
+        duplicateFrom?.taxConfig?.fuelCharges ??
+        0
+    );
+    return (
+      Boolean(
+        editInvoice?.fuelChargeEnabled ??
+          duplicateFrom?.fuelChargeEnabled ??
+          editInvoice?.taxConfig?.fuelChargeEnabled ??
+          duplicateFrom?.taxConfig?.fuelChargeEnabled
+      ) || existingFuel > 0
+    );
+  });
+  const [fuelChargeType, setFuelChargeType] = useState(
+    editInvoice?.fuelChargeType ||
+      duplicateFrom?.fuelChargeType ||
+      editInvoice?.taxConfig?.fuelChargeType ||
+      duplicateFrom?.taxConfig?.fuelChargeType ||
+      'AMOUNT'
+  );
+  const [fuelChargeInput, setFuelChargeInput] = useState(() => {
+    const src = editInvoice || duplicateFrom;
+    if (!src) return '';
+    const mode = src.fuelChargeType || src.taxConfig?.fuelChargeType || 'AMOUNT';
+    const rawVal =
+      mode === 'PERCENT'
+        ? src.fuelChargeRate ?? src.taxConfig?.fuelChargeRate ?? 0
+        : src.fuelCharges ?? src.taxConfig?.fuelCharges ?? 0;
+    return Number(rawVal) > 0 ? String(rawVal) : '';
+  });
 
   const [shipments, setShipments] = useState(() => {
     const src = editInvoice?.shipments || duplicateFrom?.shipments;
@@ -154,13 +193,25 @@ export function CreateInvoiceView({
         cgstRate: Number(cgstRate) || 0,
         sgstRate: Number(sgstRate) || 0,
         igstRate: Number(igstRate) || 0,
+        fuelChargeEnabled,
+        fuelChargeType,
+        fuelChargeRate: fuelChargeType === 'PERCENT' ? Number(fuelChargeInput) || 0 : 0,
+        fuelCharges: fuelChargeType === 'AMOUNT' ? Number(fuelChargeInput) || 0 : 0,
       }),
-    [shipments, taxMode, cgstRate, sgstRate, igstRate]
+    [shipments, taxMode, cgstRate, sgstRate, igstRate, fuelChargeEnabled, fuelChargeType, fuelChargeInput]
   );
 
   const handleSelectCustomer = (selectedId) => {
-    const cust = customers.find((c) => c.id === selectedId);
     setCustomerId(selectedId);
+    if (!selectedId) {
+      setCustomerName('');
+      setCustomerGstin('');
+      setCustomerAddress('');
+      setPlaceOfSupply('');
+      return;
+    }
+    setShowQuickCust(false);
+    const cust = customers.find((c) => c.id === selectedId);
     if (!cust) return;
     setCustomerName(cust.companyName);
     setCustomerGstin(cust.gstin || '');
@@ -233,6 +284,13 @@ export function CreateInvoiceView({
       return 'Please enter a valid 15-character Customer GSTIN.';
     }
     if (!hsnSac.trim()) return 'HSN/SAC code is required.';
+    if (
+      fuelChargeEnabled &&
+      fuelChargeInput.trim() !== '' &&
+      (!Number.isFinite(Number(fuelChargeInput)) || Number(fuelChargeInput) < 0)
+    ) {
+      return 'Fuel charges must be 0 or greater.';
+    }
 
     for (let i = 0; i < shipments.length; i += 1) {
       const s = shipments[i];
@@ -268,6 +326,10 @@ export function CreateInvoiceView({
       cgstRate: Number(cgstRate) || 0,
       sgstRate: Number(sgstRate) || 0,
       igstRate: Number(igstRate) || 0,
+      fuelChargeEnabled: Boolean(fuelChargeEnabled && totals.fuelCharges > 0),
+      fuelChargeType,
+      fuelChargeRate: fuelChargeEnabled && fuelChargeType === 'PERCENT' ? Number(fuelChargeInput) || 0 : 0,
+      fuelCharges: totals.fuelCharges || 0,
     },
     shipments: shipments.map((s, idx) => ({
       ...s,
@@ -299,7 +361,7 @@ export function CreateInvoiceView({
     try {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
-      const parsed = parseBulkExcelWorkbook(workbook);
+      const parsed = parseShipmentExcelWorkbook(workbook);
       setExcelImportState({ parsed, fileName: file.name });
     } catch (err) {
       setErrorMsg(err.message || 'Could not read the Excel file.');
@@ -308,49 +370,42 @@ export function CreateInvoiceView({
 
   const handleApplyExcelToForm = ({
     customerId: nextCustId,
-    invoiceNumber: nextInvNo,
-    invoiceDate: nextInvDate,
     billingPeriodFrom: nextFrom,
     billingPeriodTo: nextTo,
     shipments: nextShipments,
+    insertMode = 'REPLACE',
   }) => {
     if (nextCustId) handleSelectCustomer(nextCustId);
-    if (nextInvNo) setInvoiceNumber(nextInvNo);
-    if (nextInvDate) setInvoiceDate(nextInvDate);
-    if (nextFrom) setBillingPeriodFrom(nextFrom);
-    if (nextTo) setBillingPeriodTo(nextTo);
+    let combinedCount = nextShipments?.length || 0;
     if (Array.isArray(nextShipments) && nextShipments.length > 0) {
-      setShipments(nextShipments);
+      if (insertMode === 'APPEND') {
+        const keptExisting = shipments.filter(
+          (s) => String(s.docketNumber || '').trim() || Number(s.amount) > 0
+        );
+        const merged = [...keptExisting, ...nextShipments].map((s, idx) => ({
+          ...s,
+          serialNumber: idx + 1,
+        }));
+        combinedCount = merged.length;
+        setShipments(merged);
+        const dates = merged
+          .map((s) => s.date)
+          .filter(Boolean)
+          .sort((a, b) => parseDDMMYYYY(a) - parseDDMMYYYY(b));
+        if (dates.length > 0) {
+          setBillingPeriodFrom(dates[0]);
+          setBillingPeriodTo(dates[dates.length - 1]);
+        }
+      } else {
+        setShipments(nextShipments);
+        if (nextFrom) setBillingPeriodFrom(nextFrom);
+        if (nextTo) setBillingPeriodTo(nextTo);
+      }
     }
     setExcelImportState(null);
     setBulkSuccessMsg(
-      `Loaded ${nextShipments?.length || 0} row(s) into the invoice form. Verify details and click Preview Invoice.`
+      `Loaded ${nextShipments?.length || 0} consignment row(s) (${combinedCount} total in invoice). Verify details and click Preview Invoice.`
     );
-  };
-
-  const handleBulkCreateFromExcel = ({ invoices: invList, receipts }) => {
-    try {
-      for (const invPayload of invList) {
-        saveInvoice(invPayload);
-      }
-      for (const recPayload of receipts) {
-        addLedgerPayment(recPayload);
-      }
-      setExcelImportState(null);
-      if (onBulkImported) {
-        onBulkImported({
-          invoiceCount: invList.length,
-          receiptCount: receipts.length,
-        });
-      } else {
-        setBulkSuccessMsg(
-          `Successfully imported ${invList.length} invoice(s) and ${receipts.length} payment receipt(s).`
-        );
-      }
-    } catch (err) {
-      setErrorMsg(err.message || 'Bulk import failed.');
-      setExcelImportState(null);
-    }
   };
 
   const handleSave = (status) => {
@@ -369,29 +424,34 @@ export function CreateInvoiceView({
     const previewInvoice = buildPayload(isEditingDraft ? 'DRAFT' : 'FINALIZED');
     return (
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#EBF0F8] px-4 py-3">
-          <p className="text-sm font-semibold text-[#173B78]">
-            Section D: Invoice Preview — Verify all shipment entries &amp; GST totals before saving
-          </p>
-          <div className="flex flex-wrap gap-2">
+        <div className="flex flex-col justify-between gap-3 rounded-xl bg-[#EBF0F8] px-4 py-3 lg:flex-row lg:items-center">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-[#173B78]">
+              Section D: Invoice Preview — Verify all shipment entries &amp; GST totals before saving
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-600">
+              Finalizing saves this invoice and automatically posts a Debit bill entry to this party&apos;s Client Ledger.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setStep('FORM')}
-              className="rounded-lg border border-[#173B78] bg-white px-4 py-2 text-xs font-semibold text-[#173B78] hover:bg-slate-50"
+              className="whitespace-nowrap rounded-lg border border-[#173B78] bg-white px-4 py-2 text-xs font-semibold text-[#173B78] hover:bg-slate-50"
             >
               Back &amp; Edit
             </button>
             <button
               type="button"
               onClick={() => handleSave('DRAFT')}
-              className="rounded-lg bg-amber-100 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-200"
+              className="whitespace-nowrap rounded-lg bg-amber-100 px-4 py-2 text-xs font-bold text-amber-900 hover:bg-amber-200"
             >
               Save as Draft
             </button>
             <button
               type="button"
               onClick={() => handleSave('FINALIZED')}
-              className="rounded-lg bg-[#173B78] px-5 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
+              className="whitespace-nowrap rounded-lg bg-[#173B78] px-5 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
             >
               Finalize &amp; Save Invoice
             </button>
@@ -418,19 +478,19 @@ export function CreateInvoiceView({
             Complete Sections A–C, then preview and finalize
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[#173B78] px-3 py-1 text-[11px] font-bold text-white">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <span className="whitespace-nowrap rounded-full bg-[#173B78] px-3 py-1 text-[11px] font-bold text-white">
             1. Details &amp; Shipments
           </span>
           <span className="text-slate-300">→</span>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500">
+          <span className="whitespace-nowrap rounded-full bg-slate-100 px-3 py-1 text-[11px] font-semibold text-slate-500">
             2. Preview &amp; Save
           </span>
           {onCancel ? (
             <button
               type="button"
               onClick={onCancel}
-              className="ml-2 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="ml-2 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
             >
               Cancel
             </button>
@@ -450,18 +510,29 @@ export function CreateInvoiceView({
         </div>
       ) : null}
 
-      {/* BULK EXCEL UPLOAD BAR */}
+      {/* BULK CONSIGNMENT UPLOAD BAR */}
       {!isEditingDraft ? (
-        <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#173B78]/20 bg-[#EBF0F8]/70 p-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-bold text-[#173B78]">
-              Bulk Upload from Excel (.xlsx / .xls / .csv)
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-600">
-              Upload your Tally sheet (Date, Particulars, Vch Type, Vch No., Debit, Credit) or shipment sheet to auto-fill or bulk-create invoices.
-            </p>
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#173B78]/20 bg-white p-5 shadow-sm lg:flex-row lg:items-center">
+          <div className="flex min-w-0 flex-1 items-start gap-3.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#EBF0F8] text-[#173B78]">
+              <Icon name="plus-file" className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm font-bold text-[#173B78]">
+                  Bulk Upload Client Consignments
+                </p>
+                <span className="rounded-full bg-[#EBF0F8] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#173B78]">
+                  .xlsx / .xls / .csv
+                </span>
+              </div>
+              <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                Upload a client&apos;s shipment sheet (Date, Docket No, Weight, Destination, Mode, Remarks, Amount) to auto-fill 100+ rows at once.
+              </p>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <input
               ref={fileInputRef}
               type="file"
@@ -471,17 +542,17 @@ export function CreateInvoiceView({
             />
             <button
               type="button"
-              onClick={downloadSampleTallyExcel}
-              className="rounded-xl border border-[#173B78] bg-white px-3.5 py-2 text-xs font-bold text-[#173B78] transition hover:bg-slate-50"
+              onClick={downloadSampleConsignmentsExcel}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-[#173B78] transition hover:border-[#173B78] hover:bg-slate-50"
             >
-              Sample Format
+              <span>Sample Format</span>
             </button>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#102A56]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#173B78] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#102A56]"
             >
-              Upload Excel
+              <span>Upload Consignments</span>
             </button>
           </div>
         </div>
@@ -542,10 +613,22 @@ export function CreateInvoiceView({
               </label>
               <button
                 type="button"
-                onClick={() => setShowQuickCust((p) => !p)}
-                className="text-xs font-bold text-[#173B78] hover:underline"
+                disabled={Boolean(customerId)}
+                onClick={() => {
+                  if (!customerId) setShowQuickCust((p) => !p);
+                }}
+                title={
+                  customerId
+                    ? 'Select "-- Choose Customer --" to add a new customer'
+                    : 'Quick add a new customer'
+                }
+                className={`text-xs font-bold transition ${
+                  customerId
+                    ? 'cursor-not-allowed text-slate-400'
+                    : 'cursor-pointer text-[#173B78] hover:underline'
+                }`}
               >
-                {showQuickCust ? 'Close Quick Add' : '+ Add New Customer'}
+                {showQuickCust && !customerId ? 'Close Quick Add' : '+ Add New Customer'}
               </button>
             </div>
             <select
@@ -577,7 +660,7 @@ export function CreateInvoiceView({
           </div>
         </div>
 
-        {showQuickCust ? (
+        {showQuickCust && !customerId ? (
           <form
             onSubmit={handleCreateQuickCustomer}
             className="mt-4 grid grid-cols-1 gap-3 rounded-lg border border-[#173B78]/20 bg-[#EBF0F8]/50 p-4 md:grid-cols-4"
@@ -703,7 +786,7 @@ export function CreateInvoiceView({
 
       {/* SECTION B */}
       <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-[11px] font-bold uppercase tracking-wider text-[#D7192D]">
               Section B
@@ -712,24 +795,29 @@ export function CreateInvoiceView({
               Shipment Details ({shipments.length})
             </h3>
           </div>
-          <button
-            type="button"
-            onClick={() =>
-              setShipments((prev) => [
-                ...prev,
-                createEmptyRow(invoiceDate || todayStr, prev.length),
-              ])
-            }
-            className="rounded-lg bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
-          >
-            + Add Shipment Row
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-bold text-slate-700">
+              Freight Subtotal: {formatINR(totals.freightAmount)}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setShipments((prev) => [
+                  ...prev,
+                  createEmptyRow(invoiceDate || todayStr, prev.length),
+                ])
+              }
+              className="rounded-lg bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
+            >
+              + Add Shipment Row
+            </button>
+          </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="max-h-[460px] overflow-auto rounded-xl border border-slate-200">
           <table className="w-full min-w-[760px] border-collapse text-xs">
-            <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-left text-slate-600">
+            <thead className="sticky top-0 z-10 bg-slate-50">
+              <tr className="border-b border-slate-200 text-left text-slate-600">
                 <th className="px-2 py-2 text-center">#</th>
                 <th className="px-2 py-2">Date</th>
                 <th className="px-2 py-2">Docket No.</th>
@@ -887,22 +975,94 @@ export function CreateInvoiceView({
                 </div>
               </div>
             ) : (
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  IGST Rate (%)
-                </label>
-                <input
-                  type="number"
-                  step="0.5"
-                  value={igstRate}
-                  onChange={(e) => setIgstRate(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm"
-                />
-              </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-700">
+                    IGST Rate (%)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    value={igstRate}
+                    onChange={(e) => setIgstRate(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm"
+                  />
+                </div>
             )}
+
+            <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+              <label className="flex cursor-pointer items-center justify-between gap-3">
+                <div>
+                  <span className="block text-xs font-bold text-slate-800">
+                    Add Fuel Charges (Optional)
+                  </span>
+                  <span className="block text-[11px] text-slate-500">
+                    Leave unchecked for invoices without fuel surcharge.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={fuelChargeEnabled}
+                  onChange={(e) => setFuelChargeEnabled(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 accent-[#173B78]"
+                />
+              </label>
+
+              {fuelChargeEnabled ? (
+                <div className="mt-3 grid grid-cols-2 gap-3 border-t border-slate-200 pt-3">
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      Charge Mode
+                    </label>
+                    <select
+                      value={fuelChargeType}
+                      onChange={(e) => setFuelChargeType(e.target.value)}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800"
+                    >
+                      <option value="AMOUNT">Flat Amount (₹)</option>
+                      <option value="PERCENT">% of Freight</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-semibold text-slate-700">
+                      {fuelChargeType === 'PERCENT' ? 'Fuel Charge (%)' : 'Fuel Amount (₹)'}
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.5"
+                      value={fuelChargeInput}
+                      onChange={(e) => setFuelChargeInput(e.target.value)}
+                      placeholder={fuelChargeType === 'PERCENT' ? 'e.g. 10' : 'e.g. 250'}
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </div>
           </div>
 
           <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-sm">
+            {totals.fuelCharges > 0 ? (
+              <>
+                <div className="flex justify-between border-b border-slate-200 px-4 py-2.5">
+                  <span className="text-slate-600">Shipment Freight</span>
+                  <span className="font-semibold text-slate-900">
+                    {formatINR(totals.freightAmount)}
+                  </span>
+                </div>
+                <div className="flex justify-between border-b border-slate-200 px-4 py-2.5">
+                  <span className="text-slate-600">
+                    Add Fuel Charges
+                    {totals.fuelChargeType === 'PERCENT' && totals.fuelChargeRate > 0
+                      ? ` (${totals.fuelChargeRate}%)`
+                      : ''}
+                  </span>
+                  <span className="font-semibold text-slate-900">
+                    {formatINR(totals.fuelCharges)}
+                  </span>
+                </div>
+              </>
+            ) : null}
             <div className="flex justify-between border-b border-slate-200 px-4 py-2.5">
               <span className="text-slate-600">Taxable Value</span>
               <span className="font-bold text-slate-900">
@@ -952,21 +1112,19 @@ export function CreateInvoiceView({
         </button>
       </div>
 
-      <BulkExcelImportModal
-        parsed={excelImportState?.parsed}
-        fileName={excelImportState?.fileName}
-        customers={activeCustomers.length > 0 ? activeCustomers : customers}
-        initialCustomerId={customerId}
-        taxConfig={{
-          taxMode,
-          cgstRate: Number(cgstRate) || 0,
-          sgstRate: Number(sgstRate) || 0,
-          igstRate: Number(igstRate) || 0,
-        }}
-        onClose={() => setExcelImportState(null)}
-        onFillCurrentInvoice={handleApplyExcelToForm}
-        onBulkCreateInvoices={handleBulkCreateFromExcel}
-      />
+      {excelImportState ? (
+        <BulkExcelImportModal
+          parsed={excelImportState.parsed}
+          fileName={excelImportState.fileName}
+          customers={activeCustomers.length > 0 ? activeCustomers : customers}
+          initialCustomerId={customerId}
+          hasExistingShipments={shipments.some(
+            (s) => String(s.docketNumber || '').trim() || Number(s.amount) > 0
+          )}
+          onClose={() => setExcelImportState(null)}
+          onFillCurrentInvoice={handleApplyExcelToForm}
+        />
+      ) : null}
     </div>
   );
 }

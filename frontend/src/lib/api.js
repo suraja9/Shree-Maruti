@@ -1,6 +1,8 @@
+const PROD_API_URL = 'https://perky-cyan-tiger-71.hostingersite.com';
+
 export function getDefaultApiUrl() {
   const configured = process.env.NEXT_PUBLIC_API_URL?.trim();
-  return (configured || 'http://localhost:3000').replace(/\/+$/, '');
+  return (configured || PROD_API_URL).replace(/\/+$/, '');
 }
 
 async function requestJson(baseUrl, path, options = {}) {
@@ -35,23 +37,6 @@ async function requestJson(baseUrl, path, options = {}) {
 
 export function fetchHealth(baseUrl) {
   return requestJson(baseUrl, '/api/health');
-}
-
-export function fetchItems(baseUrl) {
-  return requestJson(baseUrl, '/api/items');
-}
-
-export function createItem(baseUrl, title) {
-  return requestJson(baseUrl, '/api/items', {
-    method: 'POST',
-    body: JSON.stringify({ title }),
-  });
-}
-
-export function deleteItem(baseUrl, id) {
-  return requestJson(baseUrl, `/api/items/${id}`, {
-    method: 'DELETE',
-  });
 }
 
 /* ---------------- V1 MONGODB BACKEND API ---------------- */

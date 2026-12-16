@@ -188,7 +188,7 @@ export function LoginScreen() {
                     setFieldErrors((p) => ({ ...p, identifier: undefined }));
                   }
                 }}
-                placeholder="e.g. billing@shreemaruti.example"
+                placeholder="e.g. accounts@shreemaruti.com"
                 autoCapitalize="none"
                 autoCorrect={false}
                 keyboardType="email-address"

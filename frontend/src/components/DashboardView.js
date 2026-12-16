@@ -71,8 +71,8 @@ export function DashboardView({ onNavigate, onOpenInvoice }) {
         <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/5" />
         <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-white/5" />
 
-        <div className="relative flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
+        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="min-w-0 flex-1">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-slate-200">
               <span className="h-1.5 w-1.5 rounded-full bg-[#D7192D]" />
               Billing Overview • {summary.currentMonthLabel}
@@ -85,11 +85,11 @@ export function DashboardView({ onNavigate, onOpenInvoice }) {
             </p>
           </div>
 
-          <div className="flex flex-wrap gap-2.5">
+          <div className="flex shrink-0 flex-wrap items-center gap-2.5">
             <button
               type="button"
               onClick={() => onNavigate('reports')}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20"
             >
               <Icon name="reports" className="h-4 w-4" />
               <span>GST Reports</span>
@@ -97,7 +97,7 @@ export function DashboardView({ onNavigate, onOpenInvoice }) {
             <button
               type="button"
               onClick={() => onNavigate('create')}
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-[#173B78] shadow-sm transition hover:bg-slate-100"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-[#173B78] shadow-sm transition hover:bg-slate-100"
             >
               <Icon name="plus-file" className="h-4 w-4 text-[#D7192D]" />
               <span>Create New Invoice</span>

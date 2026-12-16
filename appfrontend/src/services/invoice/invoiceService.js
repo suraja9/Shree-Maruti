@@ -167,18 +167,24 @@ export async function generateOrDownloadInvoicePdf(invoice, settings) {
   const destFile = new File(Paths.document, safeName);
 
   if (!useMockMode && baseUrl) {
-    let token = null;
     try {
-      token = await SecureStore.getItemAsync(STORAGE_KEYS.AUTH_TOKEN);
+      let token = null;
+      try {
+        token = await SecureStore.getItemAsync(STORAGE_KEYS.AUTH_TOKEN);
+      } catch {
+        token = null;
+      }
+      const pdfUrl = `${baseUrl}${API_ENDPOINTS.INVOICES}/${invoice.id}/pdf`;
+      const downloaded = await File.downloadFileAsync(pdfUrl, destFile, {
+        idempotent: true,
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      });
+      if (downloaded?.exists && downloaded.status === 200) {
+        return { uri: downloaded.uri, file: downloaded, fileName: safeName };
+      }
     } catch {
-      token = null;
+      // Fall back to local Shree Maruti HTML-to-PDF rendering when remote /pdf is unavailable
     }
-    const pdfUrl = `${baseUrl}${API_ENDPOINTS.INVOICES}/${invoice.id}/pdf`;
-    const downloaded = await File.downloadFileAsync(pdfUrl, destFile, {
-      idempotent: true,
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-    });
-    return { uri: downloaded.uri, file: downloaded, fileName: safeName };
   }
 
   const html = buildInvoicePdfHtml(invoice, settings);

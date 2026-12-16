@@ -27,14 +27,26 @@ export function incrementMockInvoiceSequence() {
 }
 
 export function rebuildInvoiceWithTotals(payload) {
+  const mergedTaxConfig = {
+    ...(payload.taxConfig || {}),
+    fuelChargeEnabled:
+      payload.taxConfig?.fuelChargeEnabled ??
+      payload.fuelChargeEnabled ??
+      Number(payload.fuelCharges ?? payload.taxConfig?.fuelCharges ?? 0) > 0,
+    fuelChargeType:
+      payload.taxConfig?.fuelChargeType || payload.fuelChargeType || 'AMOUNT',
+    fuelChargeRate: payload.taxConfig?.fuelChargeRate ?? payload.fuelChargeRate ?? 0,
+    fuelCharges: payload.taxConfig?.fuelCharges ?? payload.fuelCharges ?? 0,
+  };
   const totals = calculateInvoiceTotals(
     payload.shipments || [],
-    payload.taxConfig,
+    mergedTaxConfig,
     payload.overrideTaxablePaise ?? null
   );
   const paymentStatus = payload.paymentStatus === 'PAID' ? 'PAID' : 'UNPAID';
   return {
     ...payload,
+    taxConfig: mergedTaxConfig,
     billingPeriodFrom: String(payload.billingPeriodFrom || '').trim(),
     billingPeriodTo: String(payload.billingPeriodTo || '').trim(),
     paymentStatus,

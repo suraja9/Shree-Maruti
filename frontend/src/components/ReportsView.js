@@ -139,11 +139,11 @@ export function ReportsView() {
           ) : null}
         </div>
 
-        <div className="flex gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handlePrintPdf}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
           >
             <Icon name="printer" className="h-3.5 w-3.5" />
             <span>Export PDF</span>
@@ -151,7 +151,7 @@ export function ReportsView() {
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#173B78] bg-white px-4 py-2 text-xs font-bold text-[#173B78] hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#173B78] bg-white px-4 py-2 text-xs font-bold text-[#173B78] hover:bg-slate-50"
           >
             <Icon name="download" className="h-3.5 w-3.5" />
             <span>Export Excel (CSV)</span>

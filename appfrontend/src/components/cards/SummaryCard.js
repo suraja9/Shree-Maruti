@@ -23,7 +23,12 @@ export function SummaryCard({
             <MaterialCommunityIcons name={icon} size={18} color={accentColor} />
           </View>
         </View>
-        <Text style={styles.value} numberOfLines={1} adjustsFontSizeToFit>
+        <Text
+          style={styles.value}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.75}
+        >
           {value}
         </Text>
         {subtitle ? (
@@ -42,6 +47,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     borderWidth: 1,
     borderColor: colors.border,
+    minHeight: 114,
     overflow: 'hidden',
   },
   topAccent: {
@@ -50,12 +56,15 @@ const styles = StyleSheet.create({
   },
   inner: {
     padding: spacing.md,
+    flex: 1,
+    justifyContent: 'space-between',
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    marginBottom: spacing.sm,
+    minHeight: 34,
+    marginBottom: spacing.xs,
   },
   title: {
     flex: 1,
@@ -73,7 +82,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   value: {
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: '800',
     color: colors.text,
     letterSpacing: -0.2,

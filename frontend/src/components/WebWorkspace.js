@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useWebApp } from '@/context/WebAppContext';
 import { CreateInvoiceView } from './CreateInvoiceView';
 import { CustomersView } from './CustomersView';
@@ -34,6 +34,12 @@ export function WebWorkspace() {
   const [editInvoice, setEditInvoice] = useState(null);
   const [duplicateFrom, setDuplicateFrom] = useState(null);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    }
+  }, [activeTab, selectedInvoiceId]);
 
   if (!hydrated) {
     return (

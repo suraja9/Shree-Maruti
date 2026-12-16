@@ -13,7 +13,12 @@ function fmtAmount(value) {
   return formatIndianNumber(Number(value) || 0, 2);
 }
 
-export function buildPrintableInvoiceHtml(invoice, settings, logoUrl = '/shree-maruti-logo.png') {
+export function buildPrintableInvoiceHtml(
+  invoice,
+  settings,
+  logoUrl = '/shree-maruti-logo.png',
+  sealUrl = '/company-seal.png'
+) {
   const company = settings?.company || {};
   const bank = settings?.bank || {};
 
@@ -43,6 +48,28 @@ export function buildPrintableInvoiceHtml(invoice, settings, logoUrl = '/shree-m
           )
           .join('')
       : `<tr><td colspan="8" class="center muted">No shipment entries added.</td></tr>`;
+
+  const fuelVal = Number(invoice.fuelCharges) || 0;
+  const freightVal =
+    invoice.freightAmount != null
+      ? Number(invoice.freightAmount)
+      : Math.max(0, Number(invoice.taxableValue || 0) - fuelVal);
+  const fuelRowsHtml =
+    fuelVal > 0
+      ? `
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">Shipment Freight</td>
+          <td class="right strong nowrap">${escapeHtml(fmtAmount(freightVal))}</td>
+        </tr>
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">Add Fuel Charges${
+            invoice.fuelChargeType === 'PERCENT' && Number(invoice.fuelChargeRate) > 0
+              ? ` (${escapeHtml(invoice.fuelChargeRate)}%)`
+              : ''
+          }</td>
+          <td class="right strong nowrap">${escapeHtml(fmtAmount(fuelVal))}</td>
+        </tr>`
+      : '';
 
   const taxRowsHtml =
     invoice.taxMode === 'IGST'
@@ -102,7 +129,8 @@ export function buildPrintableInvoiceHtml(invoice, settings, logoUrl = '/shree-m
     .bank-table td { border: none; padding: 2px 0; font-size: 10px; }
     .bank-lbl { width: 110px; font-weight: 700; color: #334155; }
     .bank-note { margin-top: 8px; font-size: 9px; color: #475569; }
-    .for-company { font-size: 11px; font-weight: 700; color: #0F172A; margin-bottom: 54px; }
+    .for-company { font-size: 11px; font-weight: 700; color: #0F172A; margin-bottom: 6px; }
+    .seal-img { height: 84px; width: 84px; object-fit: contain; display: block; margin: 4px auto 6px; opacity: 0.95; }
     .auth-sign { font-size: 11px; font-weight: 700; color: #1E293B; }
     .footer-meta { display: table; width: 100%; border-top: 1px solid #E2E8F0; padding-top: 8px; font-size: 9.5px; color: #64748B; }
     .footer-left { display: table-cell; text-align: left; } .footer-right { display: table-cell; text-align: right; }
@@ -158,6 +186,7 @@ export function buildPrintableInvoiceHtml(invoice, settings, logoUrl = '/shree-m
     </thead>
     <tbody>
       ${shipmentRowsHtml}
+      ${fuelRowsHtml}
       <tr class="summary-row"><td colspan="7" class="center strong">Taxable Value</td><td class="right strong nowrap">${escapeHtml(fmtAmount(invoice.taxableValue))}</td></tr>
       ${taxRowsHtml}
       <tr class="grand-total-row"><td colspan="7" class="right strong">Total</td><td class="right strong nowrap">${escapeHtml(fmtAmount(invoice.grandTotal))}</td></tr>
@@ -178,6 +207,7 @@ export function buildPrintableInvoiceHtml(invoice, settings, logoUrl = '/shree-m
     </div>
     <div class="sign-col">
       <div class="for-company">For ${escapeHtml(businessTitle)}</div>
+      <img src="${escapeHtml(sealUrl)}" alt="Authorised Seal" class="seal-img" />
       <div class="auth-sign">Authorised Signatory</div>
     </div>
   </div>

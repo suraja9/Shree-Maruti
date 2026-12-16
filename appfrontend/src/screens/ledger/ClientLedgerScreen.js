@@ -1,4 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as DocumentPicker from 'expo-document-picker';
+import { File } from 'expo-file-system';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Alert,
@@ -14,12 +16,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import * as XLSX from 'xlsx';
 import { AppButton } from '../../components/common/AppButton';
 import { AppInput } from '../../components/common/AppInput';
 import { StateMessage } from '../../components/common/StateMessage';
 import { DatePickerField } from '../../components/forms/DatePickerField';
 import { SelectModalField } from '../../components/forms/SelectModalField';
+import { LedgerTallyImportModal } from '../../components/ledger/LedgerTallyImportModal';
 import { useApp } from '../../hooks/useApp';
+import { listCustomers } from '../../services/customer/customerService';
+import { createInvoice } from '../../services/invoice/invoiceService';
 import {
   addLedgerPayment,
   deleteLedgerPayment,
@@ -28,15 +34,17 @@ import {
 } from '../../services/ledger/ledgerService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { formatDateDDMMYYYY } from '../../utils/date';
+import { parseTallyLedgerWorkbook } from '../../utils/excelImport';
 import { formatINR } from '../../utils/money';
 
 const MODE_OPTIONS = PAYMENT_MODES.map((m) => ({ label: m, value: m }));
 
 export function ClientLedgerScreen({ route, navigation }) {
   const initialCustomerId = route?.params?.customerId || null;
-  const { dataVersion, bumpDataVersion } = useApp();
+  const { settings, dataVersion, bumpDataVersion } = useApp();
 
   const [ledgerData, setLedgerData] = useState(null);
+  const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -60,12 +68,20 @@ export function ClientLedgerScreen({ route, navigation }) {
   const [confirmDeleteEntry, setConfirmDeleteEntry] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Tally Excel import state
+  const [tallyImportState, setTallyImportState] = useState(null);
+  const [tallyBusy, setTallyBusy] = useState(false);
+
   const loadLedgers = useCallback(async (isRefresh = false) => {
     if (!isRefresh) setLoading(true);
     setError('');
     try {
-      const res = await getClientLedgers();
+      const [res, custList] = await Promise.all([
+        getClientLedgers(),
+        listCustomers({ includeInactive: true }).catch(() => []),
+      ]);
       setLedgerData(res);
+      setCustomers(custList);
     } catch (err) {
       setError(err.message || 'Could not load client ledger.');
     } finally {
@@ -177,6 +193,67 @@ export function ClientLedgerScreen({ route, navigation }) {
     }
   };
 
+  const handlePickTallyExcel = async () => {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: [
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'application/vnd.ms-excel',
+          'text/csv',
+        ],
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.length) return;
+      const asset = res.assets[0];
+      let workbook;
+      if (Platform.OS === 'web') {
+        const buffer = asset.file
+          ? await asset.file.arrayBuffer()
+          : await (await fetch(asset.uri)).arrayBuffer();
+        workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      } else {
+        const pickedFile = new File(asset.uri);
+        const base64 = await pickedFile.base64();
+        workbook = XLSX.read(base64, { type: 'base64', cellDates: true });
+      }
+      const parsed = parseTallyLedgerWorkbook(workbook);
+      setTallyImportState({ parsed, fileName: asset.name || 'Tally Sheet' });
+    } catch (err) {
+      Alert.alert(
+        'Tally Import Error',
+        err.message || 'Could not read the selected Tally file.'
+      );
+    }
+  };
+
+  const handleApplyTallyToLedger = async ({
+    customerId: targetCustId,
+    customerName: targetCustName,
+    invoices: invList,
+    receipts,
+  }) => {
+    setTallyBusy(true);
+    try {
+      for (const invPayload of invList) {
+        await createInvoice(invPayload);
+      }
+      for (const recPayload of receipts) {
+        await addLedgerPayment(recPayload);
+      }
+      setExpandedId(targetCustId);
+      setTallyImportState(null);
+      bumpDataVersion();
+      Alert.alert(
+        'Ledger Updated',
+        `Imported ${invList.length} bill(s) and ${receipts.length} payment receipt(s) into ${targetCustName}.`
+      );
+    } catch (err) {
+      Alert.alert('Tally Import Failed', err.message || 'Unable to post Tally entries.');
+    } finally {
+      setTallyBusy(false);
+    }
+  };
+
   if (loading && !ledgerData) {
     return (
       <View style={styles.padded}>
@@ -242,13 +319,22 @@ export function ClientLedgerScreen({ route, navigation }) {
                   {summary.partiesWithDue} of {summary.totalParties} parties have pending dues
                 </Text>
               </View>
-              <AppButton
-                title="Add Payment"
-                icon="cash-plus"
-                variant="success"
-                size="sm"
-                onPress={() => openRecordPayment(null)}
-              />
+              <View style={styles.dueActionCol}>
+                <AppButton
+                  title="Add Payment"
+                  icon="cash-plus"
+                  variant="success"
+                  size="sm"
+                  onPress={() => openRecordPayment(null)}
+                />
+                <AppButton
+                  title="Import Tally"
+                  icon="file-excel-outline"
+                  variant="outline"
+                  size="sm"
+                  onPress={handlePickTallyExcel}
+                />
+              </View>
             </View>
 
             <View style={styles.searchBar}>
@@ -695,6 +781,26 @@ export function ClientLedgerScreen({ route, navigation }) {
           </View>
         </View>
       </Modal>
+
+      {tallyImportState ? (
+        <LedgerTallyImportModal
+          parsed={tallyImportState.parsed}
+          fileName={tallyImportState.fileName}
+          accounts={accounts}
+          customers={customers}
+          initialCustomerId={expandedId || ''}
+          defaultTaxConfig={{
+            taxMode: settings?.invoice?.defaultTaxMode || 'CGST_SGST',
+            cgstRate: Number(settings?.invoice?.defaultCgstRate ?? 9),
+            sgstRate: Number(settings?.invoice?.defaultSgstRate ?? 9),
+            igstRate: Number(settings?.invoice?.defaultIgstRate ?? 18),
+            defaultHsnSac: settings?.invoice?.defaultHsnSac || '996812',
+          }}
+          busy={tallyBusy}
+          onClose={() => setTallyImportState(null)}
+          onImportToLedger={handleApplyTallyToLedger}
+        />
+      ) : null}
     </View>
   );
 }
@@ -766,6 +872,9 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.mutedText,
     marginTop: 2,
+  },
+  dueActionCol: {
+    gap: 6,
   },
   searchBar: {
     flexDirection: 'row',

@@ -1,5 +1,5 @@
 import * as XLSX from 'xlsx';
-import { formatDateDDMMYYYY, pad2 } from './date';
+import { formatDateDDMMYYYY, pad2, parseDDMMYYYY } from './date';
 import { fromPaise, toPaise } from './money';
 
 function normalizeCellDate(val) {
@@ -40,6 +40,22 @@ function cleanHeader(val) {
     .trim();
 }
 
+function readFirstSheetRows(workbook) {
+  if (!workbook?.SheetNames?.length) {
+    throw new Error('The uploaded Excel file has no readable worksheets.');
+  }
+  const sheet = workbook.Sheets[workbook.SheetNames[0]];
+  const rows = XLSX.utils.sheet_to_json(sheet, {
+    header: 1,
+    raw: true,
+    defval: '',
+  });
+  if (!Array.isArray(rows) || rows.length === 0) {
+    throw new Error('The uploaded Excel sheet is empty.');
+  }
+  return rows;
+}
+
 export function computeTaxableFromGross(grossAmount, taxConfig = {}) {
   const grossPaise = toPaise(grossAmount);
   const taxMode = taxConfig.taxMode === 'IGST' ? 'IGST' : 'CGST_SGST';
@@ -54,29 +70,162 @@ export function computeTaxableFromGross(grossAmount, taxConfig = {}) {
   return fromPaise(taxablePaise).toFixed(2);
 }
 
-export function parseBulkExcelWorkbook(workbook) {
-  if (!workbook?.SheetNames?.length) {
-    throw new Error('The uploaded Excel file has no readable worksheets.');
+/**
+ * Used ONLY in Create Invoice: parses client consignment / shipment sheets (100+ rows supported).
+ */
+export function parseShipmentExcelWorkbook(workbook) {
+  const rows = readFirstSheetRows(workbook);
+
+  for (let r = 0; r < Math.min(rows.length, 15); r += 1) {
+    const hdr = rows[r].map(cleanHeader);
+    const hasTallyParticular = hdr.some((h) => h.includes('particular'));
+    const hasVchType = hdr.some((h) => h.includes('vch type') || h.includes('voucher type'));
+    const hasDebitOrCredit =
+      hdr.some((h) => h === 'debit' || h.startsWith('dr')) &&
+      hdr.some((h) => h === 'credit' || h.startsWith('cr'));
+    if (hasTallyParticular && (hasVchType || hasDebitOrCredit)) {
+      throw new Error(
+        'This looks like a Tally Ledger sheet (Particulars / Debit / Credit). Upload Tally sheets inside Client Ledger. Here, upload this client’s Consignment Excel (Date, Docket No, Weight, Destination, Mode, Remarks, Amount).'
+      );
+    }
   }
 
-  const sheet = workbook.Sheets[workbook.SheetNames[0]];
-  const rows = XLSX.utils.sheet_to_json(sheet, {
-    header: 1,
-    raw: true,
-    defval: '',
-  });
+  for (let r = 0; r < Math.min(rows.length, 15); r += 1) {
+    const hdr = rows[r].map(cleanHeader);
+    const docketIdx = hdr.findIndex(
+      (h) =>
+        h.includes('docket') ||
+        h.includes('awb') ||
+        h.includes('cn no') ||
+        h.includes('consignment') ||
+        h.includes('lr no') ||
+        h.includes('waybill') ||
+        h === 'cn'
+    );
+    const wtIdx = hdr.findIndex(
+      (h) => h.includes('weight') || h === 'wt' || h.includes('chg wt') || h.includes('kg')
+    );
+    const amtIdx = hdr.findIndex(
+      (h, idx) =>
+        idx !== wtIdx &&
+        (h.includes('amount') ||
+          h.includes('amt') ||
+          h.includes('freight') ||
+          h.includes('total') ||
+          h.includes('charge') ||
+          h === 'rate' ||
+          h.includes('debit'))
+    );
 
-  if (!Array.isArray(rows) || rows.length === 0) {
-    throw new Error('The uploaded Excel sheet is empty.');
+    if (docketIdx !== -1 && amtIdx !== -1) {
+      const dateIdx = hdr.findIndex((h) => h.includes('date') || h === 'dt');
+      const destIdx = hdr.findIndex(
+        (h) =>
+          h.includes('dest') ||
+          h.includes('city') ||
+          h === 'to' ||
+          h.includes('station') ||
+          h.includes('place')
+      );
+      const modeIdx = hdr.findIndex(
+        (h) => h.includes('mode') || h.includes('service') || h.includes('transport')
+      );
+      const remIdx = hdr.findIndex(
+        (h) =>
+          h.includes('remark') ||
+          h.includes('doc type') ||
+          h.includes('parcel') ||
+          h.includes('dox')
+      );
+
+      const shipments = [];
+      let totalFreightPaise = 0;
+      const baseTs = Date.now();
+
+      for (let i = r + 1; i < rows.length; i += 1) {
+        const row = rows[i];
+        if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
+
+        const docketNumber = String(row[docketIdx] ?? '').trim().toUpperCase();
+        if (!docketNumber || /^(total|grand total|sub total|summary)/i.test(docketNumber)) {
+          continue;
+        }
+        const amount = parseAmount(row[amtIdx]);
+        if (amount <= 0) continue;
+
+        const rawMode =
+          modeIdx !== -1 ? String(row[modeIdx] ?? '').trim().toUpperCase() : 'SURFACE';
+        const rawRem =
+          remIdx !== -1 ? String(row[remIdx] ?? '').trim().toUpperCase() : 'NON DOX';
+        const wt = wtIdx !== -1 ? parseAmount(row[wtIdx]) : 1;
+        const amtPaise = toPaise(amount);
+        totalFreightPaise += amtPaise;
+
+        shipments.push({
+          id: `shp-imp-${baseTs}-${shipments.length + 1}`,
+          serialNumber: shipments.length + 1,
+          date:
+            dateIdx !== -1 && normalizeCellDate(row[dateIdx])
+              ? normalizeCellDate(row[dateIdx])
+              : formatDateDDMMYYYY(new Date()),
+          docketNumber,
+          weight: (wt > 0 ? wt : 1).toFixed(2),
+          destination:
+            destIdx !== -1
+              ? String(row[destIdx] ?? 'LOCAL').trim().toUpperCase() || 'LOCAL'
+              : 'LOCAL',
+          mode: rawMode.includes('AIR') ? 'AIR' : 'SURFACE',
+          remarks: rawRem === 'DOX' || rawRem === 'DOC' ? 'DOX' : 'NON DOX',
+          amount: fromPaise(amtPaise).toFixed(2),
+        });
+      }
+
+      if (shipments.length === 0) {
+        throw new Error(
+          'Detected consignment sheet format, but no valid rows with Docket No and Amount > 0 were found.'
+        );
+      }
+
+      const sortedDates = shipments
+        .map((s) => s.date)
+        .filter(Boolean)
+        .sort((a, b) => parseDDMMYYYY(a) - parseDDMMYYYY(b));
+
+      return {
+        format: 'SHIPMENTS',
+        shipments,
+        totalFreight: fromPaise(totalFreightPaise),
+        periodFrom: sortedDates[0] || '',
+        periodTo: sortedDates[sortedDates.length - 1] || '',
+      };
+    }
   }
+
+  throw new Error(
+    'Unrecognized consignment Excel format. Expected header columns: Date, Docket No (or AWB), Weight, Destination, Mode, Remarks, Amount.'
+  );
+}
+
+/**
+ * Used ONLY in Client Ledger: parses Tally Ledger statement sheets
+ * (Date | Particulars | Vch Type | Vch No. | Debit | Credit).
+ */
+export function parseTallyLedgerWorkbook(workbook) {
+  const rows = readFirstSheetRows(workbook);
 
   for (let r = 0; r < Math.min(rows.length, 15); r += 1) {
     const hdr = rows[r].map(cleanHeader);
     const dateIdx = hdr.findIndex((h) => h === 'date' || h.includes('vch date'));
     const partIdx = hdr.findIndex((h) => h.includes('particular'));
-    const vchTypeIdx = hdr.findIndex((h) => h.includes('vch type') || h.includes('voucher type'));
+    const vchTypeIdx = hdr.findIndex(
+      (h) => h.includes('vch type') || h.includes('voucher type')
+    );
     const vchNoIdx = hdr.findIndex(
-      (h) => h.includes('vch no') || h.includes('voucher no') || h.includes('inv no') || h.includes('invoice no')
+      (h) =>
+        h.includes('vch no') ||
+        h.includes('voucher no') ||
+        h.includes('inv no') ||
+        h.includes('invoice no')
     );
     const debitIdx = hdr.findIndex((h) => h === 'debit' || h.startsWith('dr'));
     const creditIdx = hdr.findIndex((h) => h === 'credit' || h.startsWith('cr'));
@@ -151,68 +300,20 @@ export function parseBulkExcelWorkbook(workbook) {
       }
 
       if (salesInvoices.length === 0 && receipts.length === 0) {
-        throw new Error('Detected Tally ledger format, but no Debit or Credit rows were found.');
+        throw new Error(
+          'Detected Tally ledger format, but no Debit or Credit rows were found.'
+        );
       }
 
       return {
         format: 'TALLY_VOUCHER',
         salesInvoices,
         receipts,
-        shipments: [],
-      };
-    }
-  }
-
-  for (let r = 0; r < Math.min(rows.length, 15); r += 1) {
-    const hdr = rows[r].map(cleanHeader);
-    const docketIdx = hdr.findIndex((h) => h.includes('docket') || h.includes('awb'));
-    const amtIdx = hdr.findIndex((h) => h.includes('amount') || h.includes('amt') || h.includes('debit'));
-    if (docketIdx !== -1 && amtIdx !== -1) {
-      const dateIdx = hdr.findIndex((h) => h.includes('date'));
-      const wtIdx = hdr.findIndex((h) => h.includes('weight') || h === 'wt');
-      const destIdx = hdr.findIndex((h) => h.includes('dest'));
-      const modeIdx = hdr.findIndex((h) => h.includes('mode'));
-      const remIdx = hdr.findIndex((h) => h.includes('remark') || h.includes('type'));
-
-      const shipments = [];
-      for (let i = r + 1; i < rows.length; i += 1) {
-        const row = rows[i];
-        if (!row || row.every((cell) => String(cell ?? '').trim() === '')) continue;
-        const docketNumber = String(row[docketIdx] ?? '').trim().toUpperCase();
-        const amount = parseAmount(row[amtIdx]);
-        if (!docketNumber || amount <= 0) continue;
-
-        const rawMode = modeIdx !== -1 ? String(row[modeIdx] ?? '').trim().toUpperCase() : 'SURFACE';
-        const rawRem = remIdx !== -1 ? String(row[remIdx] ?? '').trim().toUpperCase() : 'NON DOX';
-        const wt = wtIdx !== -1 ? parseAmount(row[wtIdx]) : 1;
-
-        shipments.push({
-          id: `shp-imp-${Date.now()}-${i}`,
-          serialNumber: shipments.length + 1,
-          date: dateIdx !== -1 ? normalizeCellDate(row[dateIdx]) : formatDateDDMMYYYY(new Date()),
-          docketNumber,
-          weight: (wt > 0 ? wt : 1).toFixed(2),
-          destination: destIdx !== -1 ? String(row[destIdx] ?? 'LOCAL').trim().toUpperCase() || 'LOCAL' : 'LOCAL',
-          mode: rawMode === 'AIR' ? 'AIR' : 'SURFACE',
-          remarks: rawRem === 'DOX' ? 'DOX' : 'NON DOX',
-          amount: amount.toFixed(2),
-        });
-      }
-
-      if (shipments.length === 0) {
-        throw new Error('Detected shipment sheet format, but no valid rows with Docket No and Amount > 0 were found.');
-      }
-
-      return {
-        format: 'SHIPMENTS',
-        salesInvoices: [],
-        receipts: [],
-        shipments,
       };
     }
   }
 
   throw new Error(
-    'Unrecognized Excel format. Expected columns: Date, Particulars, Vch Type, Vch No., Debit, Credit (or Shipment columns: Date, Docket No, Weight, Destination, Mode, Remarks, Amount).'
+    'Unrecognized Tally Ledger format. Expected columns: Date, Particulars, Vch Type, Vch No., Debit, Credit.'
   );
 }

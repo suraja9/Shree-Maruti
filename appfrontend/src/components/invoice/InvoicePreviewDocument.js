@@ -1,7 +1,9 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
 import { formatIndianNumber } from '../../utils/money';
 import { BrandLogo } from '../common/BrandLogo';
+
+const COMPANY_SEAL_SOURCE = require('../../../assets/company-seal.png');
 
 function fmtAmt(val) {
   return formatIndianNumber(Number(val) || 0, 2);
@@ -131,6 +133,29 @@ export function InvoicePreviewDocument({ invoice, settings }) {
             )}
 
             {/* Integrated GST & Total Rows */}
+            {Number(invoice.fuelCharges) > 0 ? (
+              <>
+                <View style={styles.summaryTr}>
+                  <Text style={styles.summaryLabel}>Shipment Freight</Text>
+                  <Text style={styles.summaryVal}>
+                    {fmtAmt(
+                      invoice.freightAmount ??
+                        Number(invoice.taxableValue || 0) - Number(invoice.fuelCharges || 0)
+                    )}
+                  </Text>
+                </View>
+                <View style={styles.summaryTr}>
+                  <Text style={styles.summaryLabel}>
+                    Add Fuel Charges
+                    {invoice.fuelChargeType === 'PERCENT' && Number(invoice.fuelChargeRate) > 0
+                      ? ` (${invoice.fuelChargeRate}%)`
+                      : ''}
+                  </Text>
+                  <Text style={styles.summaryVal}>{fmtAmt(invoice.fuelCharges)}</Text>
+                </View>
+              </>
+            ) : null}
+
             <View style={styles.summaryTr}>
               <Text style={styles.summaryLabel}>Taxable Value</Text>
               <Text style={styles.summaryVal}>{fmtAmt(invoice.taxableValue)}</Text>
@@ -203,6 +228,11 @@ export function InvoicePreviewDocument({ invoice, settings }) {
 
         <View style={styles.signCol}>
           <Text style={styles.forCompany}>For {businessTitle}</Text>
+          <Image
+            source={COMPANY_SEAL_SOURCE}
+            style={styles.sealImg}
+            resizeMode="contain"
+          />
           <Text style={styles.authSign}>Authorised Signatory</Text>
         </View>
       </View>
@@ -462,11 +492,16 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#0F172A',
   },
+  sealImg: {
+    width: 82,
+    height: 82,
+    marginVertical: 4,
+  },
   authSign: {
     fontSize: 10.5,
     fontWeight: '700',
     color: colors.text,
-    marginTop: 28,
+    marginTop: 4,
   },
   footerMeta: {
     flexDirection: 'row',

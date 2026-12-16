@@ -167,7 +167,7 @@ export function DashboardScreen({ navigation }) {
               <View style={styles.heroActionTextWrap}>
                 <Text style={styles.heroActionTitle}>Create New Invoice</Text>
                 <Text style={styles.heroActionSub}>
-                  Add shipments, auto-calculate GST & export PDF
+                  Add shipments, auto-calculate GST &amp; export PDF
                 </Text>
               </View>
             </View>
@@ -181,12 +181,11 @@ export function DashboardScreen({ navigation }) {
           </Pressable>
         </View>
 
-        <View style={styles.redAccentStrip} />
-
         {/* MAIN BODY */}
         <Animated.View
           style={[
             styles.body,
+            !data && (loading || error) ? styles.bodyFlat : styles.bodyOverlap,
             {
               opacity: contentOpacity,
               transform: [{ translateY: contentY }],
@@ -275,29 +274,37 @@ export function DashboardScreen({ navigation }) {
                 </Text>
               </View>
 
-              {/* QUICK SHORTCUTS */}
+              {/* QUICK SHORTCUTS (2x2 Grid) */}
               <View style={styles.quickRow}>
                 <Pressable
                   style={[styles.quickChip, shadows.card]}
                   onPress={() => navigation.navigate('CreateInvoice')}
                 >
-                  <MaterialCommunityIcons
-                    name="plus-circle-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.quickChipText}>New Invoice</Text>
+                  <View style={styles.quickChipIcon}>
+                    <MaterialCommunityIcons
+                      name="plus-circle-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.quickChipText} numberOfLines={1}>
+                    New Invoice
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.quickChip, shadows.card]}
                   onPress={() => navigation.navigate('ClientLedger')}
                 >
-                  <MaterialCommunityIcons
-                    name="book-open-variant-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.quickChipText}>Client Ledger</Text>
+                  <View style={styles.quickChipIcon}>
+                    <MaterialCommunityIcons
+                      name="book-open-variant-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.quickChipText} numberOfLines={1}>
+                    Client Ledger
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.quickChip, shadows.card]}
@@ -305,23 +312,31 @@ export function DashboardScreen({ navigation }) {
                     navigation.navigate('CustomerForm', { mode: 'create' })
                   }
                 >
-                  <MaterialCommunityIcons
-                    name="account-plus-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.quickChipText}>Add Customer</Text>
+                  <View style={styles.quickChipIcon}>
+                    <MaterialCommunityIcons
+                      name="account-plus-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.quickChipText} numberOfLines={1}>
+                    Add Customer
+                  </Text>
                 </Pressable>
                 <Pressable
                   style={[styles.quickChip, shadows.card]}
                   onPress={() => navigation.navigate('Reports')}
                 >
-                  <MaterialCommunityIcons
-                    name="chart-box-outline"
-                    size={16}
-                    color={colors.primary}
-                  />
-                  <Text style={styles.quickChipText}>GST Reports</Text>
+                  <View style={styles.quickChipIcon}>
+                    <MaterialCommunityIcons
+                      name="chart-box-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.quickChipText} numberOfLines={1}>
+                    GST Reports
+                  </Text>
                 </Pressable>
               </View>
 
@@ -344,6 +359,7 @@ export function DashboardScreen({ navigation }) {
                       ]}
                     >
                       <Text
+                        numberOfLines={1}
                         style={[
                           styles.chartTabText,
                           active && styles.chartTabTextActive,
@@ -485,7 +501,9 @@ const styles = StyleSheet.create({
   hero: {
     backgroundColor: colors.primary,
     paddingHorizontal: spacing.lg,
-    paddingBottom: 44,
+    paddingBottom: 38,
+    borderBottomWidth: 3,
+    borderBottomColor: colors.brandRed,
     overflow: 'hidden',
   },
   decorCircleTop: {
@@ -583,14 +601,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  redAccentStrip: {
-    height: 4,
-    backgroundColor: colors.brandRed,
-  },
   body: {
     paddingHorizontal: spacing.lg,
-    marginTop: -24,
     zIndex: 2,
+  },
+  bodyOverlap: {
+    marginTop: -20,
+  },
+  bodyFlat: {
+    marginTop: spacing.md,
   },
   grid: {
     flexDirection: 'row',
@@ -620,24 +639,34 @@ const styles = StyleSheet.create({
   },
   quickRow: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: spacing.sm,
     marginBottom: spacing.lg,
   },
   quickChip: {
-    flex: 1,
+    width: '48.5%',
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
+    gap: spacing.sm,
     backgroundColor: colors.surface,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.border,
     paddingVertical: 10,
-    paddingHorizontal: 6,
+    paddingHorizontal: 10,
+  },
+  quickChipIcon: {
+    width: 30,
+    height: 30,
+    borderRadius: 8,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   quickChipText: {
-    fontSize: 11,
+    flex: 1,
+    fontSize: 12,
     fontWeight: '700',
     color: colors.primary,
   },

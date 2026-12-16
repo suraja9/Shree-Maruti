@@ -71,10 +71,29 @@ export function calculatePercentPaise(basePaise, ratePercent) {
 
 export function calculateInvoiceTotals(shipments = [], taxConfig = {}, overrideTaxablePaise = null) {
   const shipmentSumPaise = shipments.reduce((sum, item) => sum + toPaise(item?.amount), 0);
-  const taxablePaise =
+  const freightPaise =
     overrideTaxablePaise !== null && overrideTaxablePaise !== undefined && shipments.length === 0
       ? Math.round(Number(overrideTaxablePaise) || 0)
       : shipmentSumPaise;
+
+  const fuelType = taxConfig.fuelChargeType === 'PERCENT' ? 'PERCENT' : 'AMOUNT';
+  const fuelEnabled =
+    taxConfig.fuelChargeEnabled !== undefined
+      ? Boolean(taxConfig.fuelChargeEnabled)
+      : Number(taxConfig.fuelCharges ?? taxConfig.fuelChargeRate ?? 0) > 0;
+
+  let fuelChargesPaise = 0;
+  let fuelChargeRate = 0;
+  if (fuelEnabled) {
+    if (fuelType === 'PERCENT') {
+      fuelChargeRate = Math.max(0, Number(taxConfig.fuelChargeRate ?? 0) || 0);
+      fuelChargesPaise = calculatePercentPaise(freightPaise, fuelChargeRate);
+    } else {
+      fuelChargesPaise = Math.max(0, toPaise(taxConfig.fuelCharges ?? 0));
+    }
+  }
+
+  const taxablePaise = freightPaise + fuelChargesPaise;
 
   const taxMode = taxConfig.taxMode || 'CGST_SGST';
   const cgstRate = taxMode === 'CGST_SGST' ? Number(taxConfig.cgstRate ?? 9) : 0;
@@ -90,6 +109,11 @@ export function calculateInvoiceTotals(shipments = [], taxConfig = {}, overrideT
 
   return {
     taxMode,
+    freightPaise,
+    fuelChargesPaise,
+    fuelChargeEnabled: fuelEnabled && fuelChargesPaise > 0,
+    fuelChargeType: fuelType,
+    fuelChargeRate,
     taxablePaise,
     cgstRate,
     sgstRate,
@@ -99,6 +123,8 @@ export function calculateInvoiceTotals(shipments = [], taxConfig = {}, overrideT
     igstPaise,
     totalTaxPaise,
     grandTotalPaise,
+    freightAmount: fromPaise(freightPaise),
+    fuelCharges: fromPaise(fuelChargesPaise),
     taxableValue: fromPaise(taxablePaise),
     cgstAmount: fromPaise(cgstPaise),
     sgstAmount: fromPaise(sgstPaise),

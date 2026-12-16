@@ -1,4 +1,5 @@
 import { SHREE_MARUTI_LOGO_DATA_URI } from '../constants/logoPdfDataUri';
+import { COMPANY_SEAL_DATA_URI } from '../constants/sealPdfDataUri';
 import { formatIndianNumber } from './money';
 
 function escapeHtml(value) {
@@ -54,6 +55,28 @@ export function buildInvoicePdfHtml(invoice, settings) {
               No shipment entries added.
             </td>
           </tr>`;
+
+  const fuelVal = Number(invoice.fuelCharges) || 0;
+  const freightVal =
+    invoice.freightAmount != null
+      ? Number(invoice.freightAmount)
+      : Math.max(0, Number(invoice.taxableValue || 0) - fuelVal);
+  const fuelRowsHtml =
+    fuelVal > 0
+      ? `
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">Shipment Freight</td>
+          <td class="right strong nowrap">${escapeHtml(formatAmountCell(freightVal))}</td>
+        </tr>
+        <tr class="summary-row">
+          <td colspan="7" class="center strong">Add Fuel Charges${
+            invoice.fuelChargeType === 'PERCENT' && Number(invoice.fuelChargeRate) > 0
+              ? ` (${escapeHtml(invoice.fuelChargeRate)}%)`
+              : ''
+          }</td>
+          <td class="right strong nowrap">${escapeHtml(formatAmountCell(fuelVal))}</td>
+        </tr>`
+      : '';
 
   const taxRowsHtml =
     invoice.taxMode === 'IGST'
@@ -288,7 +311,15 @@ export function buildInvoicePdfHtml(invoice, settings) {
       font-size: 10.5px;
       font-weight: 700;
       color: #0F172A;
-      margin-bottom: 52px;
+      margin-bottom: 6px;
+    }
+    .seal-img {
+      height: 82px;
+      width: 82px;
+      object-fit: contain;
+      display: block;
+      margin: 4px auto 6px;
+      opacity: 0.95;
     }
     .auth-sign {
       font-size: 10.5px;
@@ -385,6 +416,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
       </thead>
       <tbody>
         ${shipmentRowsHtml}
+        ${fuelRowsHtml}
         <tr class="summary-row">
           <td colspan="7" class="center strong">Taxable Value</td>
           <td class="right strong nowrap">${escapeHtml(formatAmountCell(invoice.taxableValue))}</td>
@@ -412,6 +444,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
       </div>
       <div class="sign-col">
         <div class="for-company">For ${escapeHtml(businessTitle)}</div>
+        <img src="${COMPANY_SEAL_DATA_URI}" alt="Authorised Seal" class="seal-img" />
         <div class="auth-sign">Authorised Signatory</div>
       </div>
     </div>

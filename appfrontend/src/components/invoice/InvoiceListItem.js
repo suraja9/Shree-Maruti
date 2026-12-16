@@ -86,17 +86,21 @@ const styles = StyleSheet.create({
   },
   topRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 6,
     marginBottom: 6,
   },
   leftTop: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexShrink: 1,
     gap: spacing.sm,
   },
   badgesWrap: {
     flexDirection: 'row',
+    flexShrink: 0,
     alignItems: 'center',
     gap: 6,
   },

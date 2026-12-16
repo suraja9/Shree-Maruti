@@ -10,7 +10,8 @@ function fmtAmt(val) {
 export function openPrintableInvoice(invoice, settings) {
   if (typeof window === 'undefined') return;
   const logoUrl = `${window.location.origin}/shree-maruti-logo.png`;
-  const html = buildPrintableInvoiceHtml(invoice, settings, logoUrl);
+  const sealUrl = `${window.location.origin}/company-seal.png`;
+  const html = buildPrintableInvoiceHtml(invoice, settings, logoUrl, sealUrl);
   const win = window.open('', '_blank', 'width=900,height=1050');
   if (!win) return;
   win.document.open();
@@ -149,6 +150,33 @@ export function InvoiceDocument({ invoice, settings }) {
               </tr>
             )}
 
+            {Number(invoice.fuelCharges) > 0 ? (
+              <>
+                <tr>
+                  <td colSpan={7} className="border border-slate-200 px-3 py-2 text-center font-semibold text-slate-700">
+                    Shipment Freight
+                  </td>
+                  <td className="border border-slate-200 px-2 py-2 text-right font-semibold whitespace-nowrap text-slate-900">
+                    {fmtAmt(
+                      invoice.freightAmount ??
+                        Number(invoice.taxableValue || 0) - Number(invoice.fuelCharges || 0)
+                    )}
+                  </td>
+                </tr>
+                <tr>
+                  <td colSpan={7} className="border border-slate-200 px-3 py-2 text-center font-semibold text-slate-700">
+                    Add Fuel Charges
+                    {invoice.fuelChargeType === 'PERCENT' && Number(invoice.fuelChargeRate) > 0
+                      ? ` (${invoice.fuelChargeRate}%)`
+                      : ''}
+                  </td>
+                  <td className="border border-slate-200 px-2 py-2 text-right font-semibold whitespace-nowrap text-slate-900">
+                    {fmtAmt(invoice.fuelCharges)}
+                  </td>
+                </tr>
+              </>
+            ) : null}
+
             <tr>
               <td colSpan={7} className="border border-slate-200 px-3 py-2 text-center font-bold">
                 Taxable Value
@@ -218,7 +246,13 @@ export function InvoiceDocument({ invoice, settings }) {
 
         <div className="flex flex-col items-center justify-between p-4 text-center text-xs md:col-span-5">
           <p className="font-bold text-slate-900">For {businessTitle}</p>
-          <p className="mt-12 font-bold text-slate-800">Authorised Signatory</p>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/company-seal.png"
+            alt="Authorised Seal"
+            className="my-2 h-24 w-24 object-contain opacity-95"
+          />
+          <p className="font-bold text-slate-800">Authorised Signatory</p>
         </div>
       </div>
 

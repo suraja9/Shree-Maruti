@@ -51,7 +51,7 @@ export async function login({ identifier, password, rememberMe }) {
           : cleanIdentifier,
         email: cleanIdentifier.includes('@')
           ? cleanIdentifier
-          : `${cleanIdentifier}@shreemaruti.example`,
+          : `${cleanIdentifier}@shreemaruti.com`,
         role: 'Accounts & Billing',
         branch: 'Beltola Tiniali, Guwahati',
       },

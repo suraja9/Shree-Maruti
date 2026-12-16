@@ -4,3 +4,4 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  NEXT_PUBLIC_API_URL = "https://perky-cyan-tiger-71.hostingersite.com"

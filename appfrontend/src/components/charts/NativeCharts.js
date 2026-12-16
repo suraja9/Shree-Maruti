@@ -7,8 +7,8 @@ import { formatCompactINR, formatINR } from '../../utils/money';
 export function RevenueTrendChart({ data = [], title = 'Monthly Invoiced Revenue' }) {
   const [width, setWidth] = useState(300);
   const height = 175;
-  const padL = 48;
-  const padR = 16;
+  const padL = 50;
+  const padR = 24;
   const padT = 18;
   const padB = 28;
   const chartW = Math.max(120, width - padL - padR);
@@ -25,19 +25,25 @@ export function RevenueTrendChart({ data = [], title = 'Monthly Invoiced Revenue
     return { x, y, ...d };
   });
 
-  const linePath = points
-    .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
-    .join(' ');
+  const linePath =
+    points.length > 1
+      ? points
+          .map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
+          .join(' ')
+      : '';
 
   const areaPath =
-    points.length > 0
+    points.length > 1
       ? `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${(padT + chartH).toFixed(1)} L ${points[0].x.toFixed(1)} ${(padT + chartH).toFixed(1)} Z`
       : '';
 
   return (
     <View
       style={[styles.card, shadows.card]}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}
+      onLayout={(e) => {
+        const nextW = Math.max(220, Math.round(e.nativeEvent.layout.width - 32));
+        setWidth(nextW);
+      }}
     >
       <View style={styles.headerRow}>
         <Text style={styles.title}>{title}</Text>
@@ -133,7 +139,10 @@ export function InvoiceCountBarChart({ data = [], title = 'Monthly Invoice Count
   return (
     <View
       style={[styles.card, shadows.card]}
-      onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)}
+      onLayout={(e) => {
+        const nextW = Math.max(220, Math.round(e.nativeEvent.layout.width - 32));
+        setWidth(nextW);
+      }}
     >
       <View style={styles.headerRow}>
         <Text style={styles.title}>{title}</Text>
@@ -287,6 +296,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radii.pill,
+    flexShrink: 0,
   },
   pillText: {
     fontSize: 10,

@@ -1,6 +1,7 @@
 'use client';
 
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
+import * as XLSX from 'xlsx';
 import { useWebApp } from '@/context/WebAppContext';
 import { computeClientLedgers } from '@/lib/analytics';
 import {
@@ -8,8 +9,13 @@ import {
   fromInputDateValue,
   toInputDateValue,
 } from '@/lib/date';
+import {
+  downloadSampleTallyExcel,
+  parseTallyLedgerWorkbook,
+} from '@/lib/excelImport';
 import { formatINR } from '@/lib/money';
 import { Icon } from './Icons';
+import { LedgerTallyImportModal } from './LedgerTallyImportModal';
 
 const PAYMENT_MODES = ['UPI', 'BANK TRANSFER', 'CASH', 'CHEQUE', 'NEFT / RTGS'];
 
@@ -18,10 +24,12 @@ export function LedgerView({ onOpenInvoice }) {
     customers,
     invoices,
     ledgerPayments,
+    saveInvoice,
     addLedgerPayment,
     deleteLedgerPayment,
     settings,
   } = useWebApp();
+  const tallyInputRef = useRef(null);
 
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState('ALL'); // 'ALL' | 'DUE' | 'SETTLED'
@@ -40,6 +48,10 @@ export function LedgerView({ onOpenInvoice }) {
 
   // Confirm delete payment modal state
   const [confirmDeleteEntry, setConfirmDeleteEntry] = useState(null);
+
+  // Tally ledger Excel import state
+  const [tallyImportState, setTallyImportState] = useState(null);
+  const [tallyBanner, setTallyBanner] = useState(null); // { type: 'success'|'error', text }
 
   const ledger = useMemo(
     () => computeClientLedgers(customers, invoices, ledgerPayments),
@@ -111,6 +123,52 @@ export function LedgerView({ onOpenInvoice }) {
       setPayModalOpen(false);
     } catch (err) {
       setPayError(err.message || 'Could not record payment.');
+    }
+  };
+
+  const handleTallyFileSelected = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setTallyBanner(null);
+    try {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
+      const parsed = parseTallyLedgerWorkbook(workbook);
+      setTallyImportState({ parsed, fileName: file.name });
+    } catch (err) {
+      setTallyBanner({
+        type: 'error',
+        text: err.message || 'Could not read the Tally Excel file.',
+      });
+    }
+  };
+
+  const handleApplyTallyToLedger = ({
+    customerId: targetCustId,
+    customerName: targetCustName,
+    invoices: invList,
+    receipts,
+  }) => {
+    try {
+      for (const invPayload of invList) {
+        saveInvoice(invPayload);
+      }
+      for (const recPayload of receipts) {
+        addLedgerPayment(recPayload);
+      }
+      setExpandedId(targetCustId);
+      setTallyImportState(null);
+      setTallyBanner({
+        type: 'success',
+        text: `Updated ${targetCustName} ledger: added ${invList.length} bill(s) and ${receipts.length} payment receipt(s).`,
+      });
+    } catch (err) {
+      setTallyBanner({
+        type: 'error',
+        text: err.message || 'Failed to import Tally entries into ledger.',
+      });
+      setTallyImportState(null);
     }
   };
 
@@ -207,8 +265,8 @@ export function LedgerView({ onOpenInvoice }) {
         <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-white/5" />
         <div className="pointer-events-none absolute -bottom-16 left-1/3 h-40 w-40 rounded-full bg-white/5" />
 
-        <div className="relative flex flex-col justify-between gap-4 md:flex-row md:items-center">
-          <div>
+        <div className="relative flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+          <div className="min-w-0 flex-1">
             <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[10px] font-bold uppercase tracking-widest text-slate-200">
               <span className="h-1.5 w-1.5 rounded-full bg-[#D7192D]" />
               Party Accounts &amp; Payments
@@ -217,20 +275,62 @@ export function LedgerView({ onOpenInvoice }) {
               Client Ledger
             </h2>
             <p className="mt-1 text-xs text-slate-300">
-              Click any party row below to expand its bills &amp; payments inline. Record manual payments anytime to update closing dues.
+              Click any party row below to expand bills &amp; payments inline, or import a Tally ledger.
             </p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => openRecordPayment(null)}
-            className="inline-flex items-center gap-2 self-start rounded-xl bg-white px-5 py-2.5 text-xs font-bold text-[#173B78] shadow-sm transition hover:bg-slate-100 md:self-auto"
-          >
-            <span className="text-sm font-extrabold text-[#16804A]">+</span>
-            <span>Record Party Payment</span>
-          </button>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <input
+              ref={tallyInputRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleTallyFileSelected}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={downloadSampleTallyExcel}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-white/20"
+            >
+              <span>Sample Tally</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => tallyInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/30 bg-white/15 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/25"
+            >
+              <span>Import Tally Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openRecordPayment(null)}
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-xl bg-white px-4 py-2.5 text-xs font-bold text-[#173B78] shadow-sm transition hover:bg-slate-100"
+            >
+              <span className="text-sm font-extrabold text-[#16804A]">+</span>
+              <span>Record Party Payment</span>
+            </button>
+          </div>
         </div>
       </div>
+
+      {tallyBanner ? (
+        <div
+          className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-semibold ${
+            tallyBanner.type === 'error'
+              ? 'border-red-200 bg-red-50 text-[#D7192D]'
+              : 'border-emerald-200 bg-emerald-50 text-[#16804A]'
+          }`}
+        >
+          <span>{tallyBanner.text}</span>
+          <button
+            type="button"
+            onClick={() => setTallyBanner(null)}
+            className="text-xs font-bold opacity-70 hover:opacity-100"
+          >
+            ✕
+          </button>
+        </div>
+      ) : null}
 
       {/* 4-CARD KPI GRID */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -494,18 +594,18 @@ export function LedgerView({ onOpenInvoice }) {
                                   </div>
                                 </div>
 
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex shrink-0 flex-wrap items-center gap-2">
                                   <button
                                     type="button"
                                     onClick={() => openRecordPayment(acc)}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-[#16804A] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#11653a]"
+                                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#16804A] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#11653a]"
                                   >
                                     <span>+ Record Payment</span>
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handlePrintStatement(acc)}
-                                    className="inline-flex items-center gap-1 rounded-lg bg-[#173B78] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#102A56]"
+                                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#173B78] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#102A56]"
                                   >
                                     <Icon name="printer" className="h-3 w-3" />
                                     <span>Print</span>
@@ -513,7 +613,7 @@ export function LedgerView({ onOpenInvoice }) {
                                   <button
                                     type="button"
                                     onClick={() => handleExportCsv(acc)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                                    className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
                                   >
                                     <Icon name="download" className="h-3 w-3" />
                                     <span>CSV</span>
@@ -877,6 +977,25 @@ export function LedgerView({ onOpenInvoice }) {
             </div>
           </div>
         </div>
+      ) : null}
+      {tallyImportState ? (
+        <LedgerTallyImportModal
+          parsed={tallyImportState.parsed}
+          fileName={tallyImportState.fileName}
+          customers={customers}
+          invoices={invoices}
+          ledgerPayments={ledgerPayments}
+          initialCustomerId={expandedId || ''}
+          defaultTaxConfig={{
+            taxMode: settings.invoice.defaultTaxMode || 'CGST_SGST',
+            cgstRate: Number(settings.invoice.defaultCgstRate ?? 9),
+            sgstRate: Number(settings.invoice.defaultSgstRate ?? 9),
+            igstRate: Number(settings.invoice.defaultIgstRate ?? 18),
+            defaultHsnSac: settings.invoice.defaultHsnSac || '996812',
+          }}
+          onClose={() => setTallyImportState(null)}
+          onImportToLedger={handleApplyTallyToLedger}
+        />
       ) : null}
     </div>
   );

@@ -5,27 +5,26 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
-import { formatDateDDMMYYYY, parseDDMMYYYY } from '../../utils/date';
-import { computeTaxableFromGross } from '../../utils/excelImport';
-import { calculateInvoiceTotals, formatINR } from '../../utils/money';
+import { formatINR } from '../../utils/money';
 import { AppButton } from '../common/AppButton';
 import { SelectModalField } from '../forms/SelectModalField';
 
-const AMOUNT_MODE_OPTIONS = [
+const PREVIEW_LIMIT = 40;
+
+const INSERT_MODE_OPTIONS = [
   {
-    label: 'Debit is Grand Total (incl. GST)',
-    value: 'GROSS',
-    subtitle: 'Auto back-calculates Taxable + GST',
+    label: 'Replace existing shipment rows',
+    value: 'REPLACE',
+    subtitle: 'Clear current rows and load uploaded consignments',
   },
   {
-    label: 'Debit is Taxable Value (+ Add GST)',
-    value: 'TAXABLE',
-    subtitle: 'Adds GST on top of Debit amount',
+    label: 'Append to existing shipment rows',
+    value: 'APPEND',
+    subtitle: 'Keep current rows and add uploaded rows at the end',
   },
 ];
 
@@ -34,177 +33,36 @@ export function BulkExcelImportModal({
   fileName,
   customers = [],
   initialCustomerId = '',
-  taxConfig,
-  busy = false,
   onClose,
   onFillCurrentInvoice,
-  onBulkCreateInvoices,
 }) {
   const [selectedCustomerId, setSelectedCustomerId] = useState(
-    initialCustomerId || customers[0]?.id || ''
+    initialCustomerId || ''
   );
-  const [amountMode, setAmountMode] = useState('GROSS');
-  const [includeReceipts, setIncludeReceipts] = useState(true);
-  const [importError, setImportError] = useState('');
+  const [insertMode, setInsertMode] = useState('REPLACE');
 
   if (!parsed) return null;
 
-  const selectedCustomer = customers.find((c) => c.id === selectedCustomerId) || null;
-  const effectiveTaxConfig = selectedCustomer
-    ? {
-        ...taxConfig,
-        taxMode:
-          (selectedCustomer.stateCode ||
-            (selectedCustomer.gstin ? selectedCustomer.gstin.slice(0, 2) : '18')) !==
-          '18'
-            ? 'IGST'
-            : 'CGST_SGST',
-      }
-    : taxConfig;
-
-  const salesRows = parsed.salesInvoices || [];
-  const receiptRows = parsed.receipts || [];
   const shipmentRows = parsed.shipments || [];
+  const visibleRows = shipmentRows.slice(0, PREVIEW_LIMIT);
+  const remainingCount = Math.max(0, shipmentRows.length - PREVIEW_LIMIT);
 
-  const customerOptions = customers.map((c) => ({
-    label: c.companyName,
-    value: c.id,
-    subtitle: `${c.gstin || 'No GSTIN'} • ${c.placeOfSupply}`,
-  }));
+  const customerOptions = [
+    { label: 'Keep Current Customer Selection', value: '' },
+    ...customers.map((c) => ({
+      label: c.companyName,
+      value: c.id,
+      subtitle: `${c.gstin || 'No GSTIN'} • ${c.placeOfSupply}`,
+    })),
+  ];
 
-  const computeRowAmounts = (rawAmount) => {
-    const preTaxStr =
-      amountMode === 'GROSS'
-        ? computeTaxableFromGross(rawAmount, effectiveTaxConfig)
-        : Number(rawAmount).toFixed(2);
-    const totals = calculateInvoiceTotals([{ amount: preTaxStr }], effectiveTaxConfig);
-    return { preTaxStr, totals };
-  };
-
-  const handleFillForm = () => {
-    setImportError('');
-    if (parsed.format === 'SHIPMENTS') {
-      const dates = shipmentRows
-        .map((s) => s.date)
-        .filter(Boolean)
-        .sort((a, b) => parseDDMMYYYY(a) - parseDDMMYYYY(b));
-      onFillCurrentInvoice({
-        customerId: selectedCustomerId || null,
-        shipments: shipmentRows,
-        billingPeriodFrom: dates[0] || '',
-        billingPeriodTo: dates[dates.length - 1] || '',
-      });
-      return;
-    }
-
-    if (salesRows.length === 0) {
-      setImportError('No Sales / Debit rows found to fill into invoice.');
-      return;
-    }
-
-    const mappedShipments = salesRows.map((row, idx) => {
-      const { preTaxStr } = computeRowAmounts(row.amount);
-      return {
-        id: `shp-xls-${Date.now()}-${idx}`,
-        serialNumber: idx + 1,
-        date: row.date || formatDateDDMMYYYY(new Date()),
-        docketNumber: row.voucherNo || `VCH-${idx + 1}`,
-        weight: '1.00',
-        destination: String(row.subLabel || row.particulars || 'CONSOLIDATED')
-          .trim()
-          .toUpperCase(),
-        mode: 'SURFACE',
-        remarks: 'NON DOX',
-        amount: preTaxStr,
-      };
-    });
-
-    const dates = salesRows
-      .map((s) => s.date)
-      .filter(Boolean)
-      .sort((a, b) => parseDDMMYYYY(a) - parseDDMMYYYY(b));
-
+  const handleApply = () => {
     onFillCurrentInvoice({
       customerId: selectedCustomerId || null,
-      invoiceNumber:
-        salesRows.length === 1 && salesRows[0].voucherNo ? salesRows[0].voucherNo : '',
-      invoiceDate: salesRows.length === 1 && salesRows[0].date ? salesRows[0].date : '',
-      billingPeriodFrom: dates[0] || '',
-      billingPeriodTo: dates[dates.length - 1] || '',
-      shipments: mappedShipments,
-    });
-  };
-
-  const handleBulkCreate = () => {
-    setImportError('');
-    if (!selectedCustomer) {
-      setImportError('Please select a Customer / Party before bulk importing.');
-      return;
-    }
-    if (salesRows.length === 0 && (!includeReceipts || receiptRows.length === 0)) {
-      setImportError('Nothing to import from this sheet.');
-      return;
-    }
-
-    const invoicesToCreate = salesRows.map((row, idx) => {
-      const { preTaxStr, totals } = computeRowAmounts(row.amount);
-      const rowDate = row.date || formatDateDDMMYYYY(new Date());
-      return {
-        invoiceNumber:
-          row.voucherNo || `IMP/${Date.now().toString().slice(-4)}-${idx + 1}`,
-        invoiceDate: rowDate,
-        billingPeriodFrom: rowDate,
-        billingPeriodTo: rowDate,
-        customerId: selectedCustomer.id,
-        customerName: selectedCustomer.companyName,
-        customerGstin: selectedCustomer.gstin || '',
-        customerAddress: selectedCustomer.billingAddress || '',
-        placeOfSupply: selectedCustomer.placeOfSupply || '',
-        hsnSac: '996812',
-        status: 'FINALIZED',
-        paymentStatus: 'UNPAID',
-        paidAt: null,
-        taxConfig: {
-          taxMode: effectiveTaxConfig.taxMode || 'CGST_SGST',
-          cgstRate: Number(effectiveTaxConfig.cgstRate ?? 9),
-          sgstRate: Number(effectiveTaxConfig.sgstRate ?? 9),
-          igstRate: Number(effectiveTaxConfig.igstRate ?? 18),
-        },
-        shipments: [
-          {
-            id: `shp-bulk-${Date.now()}-${idx}`,
-            serialNumber: 1,
-            date: rowDate,
-            docketNumber: row.voucherNo || `VCH-${idx + 1}`,
-            weight: '1.00',
-            destination: String(row.subLabel || row.particulars || 'CONSOLIDATED')
-              .trim()
-              .toUpperCase(),
-            mode: 'SURFACE',
-            remarks: 'NON DOX',
-            amount: preTaxStr,
-          },
-        ],
-        ...totals,
-      };
-    });
-
-    const receiptsToCreate =
-      includeReceipts && receiptRows.length > 0
-        ? receiptRows.map((r) => ({
-            customerId: selectedCustomer.id,
-            customerName: selectedCustomer.companyName,
-            date: r.date || formatDateDDMMYYYY(new Date()),
-            amount: r.amount,
-            mode: r.modeHint || 'BANK TRANSFER',
-            reference: r.reference || '',
-            note: r.particulars || 'Imported from Excel',
-          }))
-        : [];
-
-    onBulkCreateInvoices({
-      invoices: invoicesToCreate,
-      receipts: receiptsToCreate,
+      shipments: shipmentRows,
+      billingPeriodFrom: parsed.periodFrom || '',
+      billingPeriodTo: parsed.periodTo || '',
+      insertMode,
     });
   };
 
@@ -213,150 +71,100 @@ export function BulkExcelImportModal({
       visible={Boolean(parsed)}
       transparent
       animationType="slide"
-      onRequestClose={() => {
-        if (!busy) onClose?.();
-      }}
+      onRequestClose={() => onClose?.()}
     >
       <View style={styles.backdrop}>
         <View style={[styles.card, shadows.card]}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.eyebrow}>EXCEL IMPORT PREVIEW</Text>
+              <Text style={styles.eyebrow}>CLIENT CONSIGNMENTS PREVIEW</Text>
               <Text style={styles.title} numberOfLines={1}>
-                {fileName || 'Spreadsheet'}
+                {fileName || 'Consignment Sheet'}
               </Text>
             </View>
-            <Pressable onPress={() => !busy && onClose?.()}>
+            <Pressable onPress={() => onClose?.()}>
               <MaterialCommunityIcons name="close" size={22} color={colors.surface} />
             </Pressable>
           </View>
 
           <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {importError ? (
-              <View style={styles.errorBox}>
-                <Text style={styles.errorText}>{importError}</Text>
+            <View style={styles.summaryGrid}>
+              <View style={[styles.summaryBox, { backgroundColor: colors.primarySoft }]}>
+                <Text style={styles.summaryLabel}>CONSIGNMENTS</Text>
+                <Text style={[styles.summaryVal, { color: colors.primary }]}>
+                  {shipmentRows.length}
+                </Text>
+              </View>
+              <View style={[styles.summaryBox, { backgroundColor: colors.successSoft }]}>
+                <Text style={styles.summaryLabel}>TOTAL FREIGHT</Text>
+                <Text style={[styles.summaryVal, { color: colors.success }]}>
+                  {formatINR(parsed.totalFreight || 0)}
+                </Text>
+              </View>
+            </View>
+
+            {parsed.periodFrom && parsed.periodTo ? (
+              <View style={styles.periodPill}>
+                <MaterialCommunityIcons
+                  name="calendar-range"
+                  size={15}
+                  color={colors.primary}
+                />
+                <Text style={styles.periodText}>
+                  Detected Period: {parsed.periodFrom} to {parsed.periodTo}
+                </Text>
               </View>
             ) : null}
 
-            {parsed.format === 'TALLY_VOUCHER' ? (
-              <>
-                <SelectModalField
-                  label="Assign to Customer / Party"
-                  required
-                  searchable
-                  value={selectedCustomerId}
-                  options={customerOptions}
-                  onSelect={setSelectedCustomerId}
-                />
+            <SelectModalField
+              label="Client / Party for This Invoice"
+              searchable
+              value={selectedCustomerId}
+              options={customerOptions}
+              onSelect={setSelectedCustomerId}
+            />
 
-                <SelectModalField
-                  label="Debit Amount Treatment"
-                  value={amountMode}
-                  options={AMOUNT_MODE_OPTIONS}
-                  onSelect={setAmountMode}
-                />
+            <SelectModalField
+              label="How to Load Consignments"
+              value={insertMode}
+              options={INSERT_MODE_OPTIONS}
+              onSelect={setInsertMode}
+            />
 
-                {salesRows.length > 0 ? (
-                  <View style={styles.section}>
-                    <Text style={styles.sectionHeading}>
-                      Sales / Invoice Rows ({salesRows.length})
+            <View style={styles.section}>
+              <Text style={styles.sectionHeading}>
+                Preview ({visibleRows.length} of {shipmentRows.length})
+              </Text>
+              {visibleRows.map((s) => (
+                <View key={s.id} style={styles.rowCard}>
+                  <View style={styles.rowTop}>
+                    <Text style={styles.rowRef}>
+                      #{s.serialNumber} • {s.docketNumber}
                     </Text>
-                    {salesRows.map((r, idx) => {
-                      const { totals } = computeRowAmounts(r.amount);
-                      return (
-                        <View key={`${r.voucherNo}-${idx}`} style={styles.rowCard}>
-                          <View style={styles.rowTop}>
-                            <Text style={styles.rowRef}>{r.voucherNo || '—'}</Text>
-                            <Text style={styles.rowDate}>{r.date}</Text>
-                          </View>
-                          <Text style={styles.rowDesc}>{r.particulars}</Text>
-                          <View style={styles.rowBottom}>
-                            <Text style={styles.rowSub}>
-                              Taxable: {formatINR(totals.taxableValue)}
-                            </Text>
-                            <Text style={styles.rowAmt}>
-                              Total: {formatINR(totals.grandTotal)}
-                            </Text>
-                          </View>
-                        </View>
-                      );
-                    })}
+                    <Text style={styles.rowDate}>{s.date}</Text>
                   </View>
-                ) : null}
-
-                {receiptRows.length > 0 ? (
-                  <View style={styles.section}>
-                    <View style={styles.switchRow}>
-                      <Text style={styles.sectionHeading}>
-                        Payment Receipts ({receiptRows.length})
-                      </Text>
-                      <View style={styles.switchWrap}>
-                        <Text style={styles.switchLabel}>Add to Ledger</Text>
-                        <Switch
-                          value={includeReceipts}
-                          onValueChange={setIncludeReceipts}
-                          trackColor={{ true: colors.success }}
-                        />
-                      </View>
-                    </View>
-                    {receiptRows.map((r, idx) => (
-                      <View
-                        key={`${r.reference}-${idx}`}
-                        style={[styles.rowCard, styles.receiptCard]}
-                      >
-                        <View style={styles.rowTop}>
-                          <Text style={styles.rowRef}>{r.reference || 'RECEIPT'}</Text>
-                          <Text style={styles.rowDate}>{r.date}</Text>
-                        </View>
-                        <View style={styles.rowBottom}>
-                          <Text style={styles.rowDesc}>{r.particulars}</Text>
-                          <Text style={[styles.rowAmt, { color: colors.success }]}>
-                            {formatINR(r.amount)}
-                          </Text>
-                        </View>
-                      </View>
-                    ))}
+                  <View style={styles.rowBottom}>
+                    <Text style={styles.rowSub}>
+                      {s.destination} • {s.mode} • {s.remarks} • {s.weight} kg
+                    </Text>
+                    <Text style={styles.rowAmt}>{formatINR(s.amount)}</Text>
                   </View>
-                ) : null}
-              </>
-            ) : (
-              <View style={styles.section}>
-                <Text style={styles.sectionHeading}>
-                  Shipment Rows Detected ({shipmentRows.length})
+                </View>
+              ))}
+              {remainingCount > 0 ? (
+                <Text style={styles.moreNote}>
+                  + {remainingCount} more consignments ready. All {shipmentRows.length} rows will be loaded into the invoice.
                 </Text>
-                {shipmentRows.map((s) => (
-                  <View key={s.id} style={styles.rowCard}>
-                    <View style={styles.rowTop}>
-                      <Text style={styles.rowRef}>{s.docketNumber}</Text>
-                      <Text style={styles.rowDate}>{s.date}</Text>
-                    </View>
-                    <View style={styles.rowBottom}>
-                      <Text style={styles.rowSub}>
-                        {s.destination} • {s.mode} • {s.weight} kg
-                      </Text>
-                      <Text style={styles.rowAmt}>{formatINR(s.amount)}</Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            )}
+              ) : null}
+            </View>
           </ScrollView>
 
           <View style={styles.footer}>
             <AppButton
-              title="Fill Current Form"
-              variant="outline"
-              onPress={handleFillForm}
-              disabled={busy}
+              title={`Load ${shipmentRows.length} Consignment${shipmentRows.length === 1 ? '' : 's'} into Invoice`}
+              icon="playlist-check"
+              onPress={handleApply}
             />
-            {parsed.format === 'TALLY_VOUCHER' ? (
-              <AppButton
-                title={`Bulk Import (${salesRows.length} Invoice${salesRows.length === 1 ? '' : 's'})`}
-                variant="success"
-                onPress={handleBulkCreate}
-                loading={busy}
-              />
-            ) : null}
           </View>
         </View>
       </View>
@@ -400,19 +208,47 @@ const styles = StyleSheet.create({
   body: {
     padding: spacing.lg,
   },
-  errorBox: {
-    backgroundColor: colors.brandRedSoft,
-    borderRadius: radii.sm,
-    padding: spacing.sm,
-    marginBottom: spacing.md,
+  summaryGrid: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
   },
-  errorText: {
+  summaryBox: {
+    flex: 1,
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  summaryLabel: {
+    fontSize: 10,
+    fontWeight: '700',
+    color: colors.secondaryText,
+  },
+  summaryVal: {
+    fontSize: 16,
+    fontWeight: '800',
+    marginTop: 3,
+  },
+  periodPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.background,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    marginBottom: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  periodText: {
     fontSize: 12,
     fontWeight: '600',
-    color: colors.brandRed,
+    color: colors.primary,
   },
   section: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
     marginBottom: spacing.md,
   },
   sectionHeading: {
@@ -420,22 +256,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.primary,
     marginBottom: spacing.xs,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  switchWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  switchLabel: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.secondaryText,
   },
   rowCard: {
     backgroundColor: colors.background,
@@ -445,14 +265,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  receiptCard: {
-    backgroundColor: colors.successSoft,
-    borderColor: '#BBF7D0',
-  },
   rowTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: 3,
   },
   rowRef: {
     fontSize: 12,
@@ -463,17 +280,14 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.secondaryText,
   },
-  rowDesc: {
-    fontSize: 12,
-    color: colors.text,
-    marginVertical: 3,
-  },
   rowBottom: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
   },
   rowSub: {
+    flex: 1,
     fontSize: 11,
     color: colors.secondaryText,
   },
@@ -482,8 +296,14 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.text,
   },
+  moreNote: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.primary,
+    textAlign: 'center',
+    paddingVertical: spacing.sm,
+  },
   footer: {
-    gap: spacing.sm,
     padding: spacing.lg,
     borderTopWidth: 1,
     borderTopColor: colors.border,

@@ -92,16 +92,16 @@ export function InvoicesView({
           <button
             type="button"
             onClick={() => onSelectInvoice(null)}
-            className="rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="shrink-0 whitespace-nowrap rounded-xl border border-slate-300 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             ← Back to Invoices
           </button>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => openPrintableInvoice(selectedInvoice, settings)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
             >
               <Icon name="printer" className="h-3.5 w-3.5" />
               <span>Print / Save PDF</span>
@@ -109,7 +109,7 @@ export function InvoicesView({
             <button
               type="button"
               onClick={() => onDuplicate(selectedInvoice)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#EBF0F8] px-4 py-2 text-xs font-bold text-[#173B78] hover:bg-slate-200"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#EBF0F8] px-4 py-2 text-xs font-bold text-[#173B78] hover:bg-slate-200"
             >
               <Icon name="copy" className="h-3.5 w-3.5" />
               <span>Duplicate</span>
@@ -119,7 +119,7 @@ export function InvoicesView({
                 <button
                   type="button"
                   onClick={() => onEditDraft(selectedInvoice)}
-                  className="rounded-xl bg-amber-100 px-4 py-2 text-xs font-bold text-amber-900"
+                  className="whitespace-nowrap rounded-xl bg-amber-100 px-4 py-2 text-xs font-bold text-amber-900"
                 >
                   Edit Draft
                 </button>
@@ -131,7 +131,7 @@ export function InvoicesView({
                       selectedInvoice.id
                     )
                   }
-                  className="inline-flex items-center gap-1 rounded-xl bg-[#16804A] px-4 py-2 text-xs font-bold text-white"
+                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-xl bg-[#16804A] px-4 py-2 text-xs font-bold text-white"
                 >
                   <Icon name="check" className="h-3.5 w-3.5" />
                   <span>Finalize</span>
@@ -146,7 +146,7 @@ export function InvoicesView({
                     selectedInvoice.id
                   )
                 }
-                className="rounded-xl border border-[#173B78] px-4 py-2 text-xs font-bold text-[#173B78]"
+                className="whitespace-nowrap rounded-xl border border-[#173B78] px-4 py-2 text-xs font-bold text-[#173B78]"
               >
                 Mark as Sent
               </button>
@@ -156,7 +156,7 @@ export function InvoicesView({
               <button
                 type="button"
                 onClick={() => setConfirmInvoice(selectedInvoice)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-4 py-2 text-xs font-bold text-white transition ${
                   selectedInvoice.paymentStatus === 'PAID'
                     ? 'bg-[#D7192D] hover:bg-[#b51424]'
                     : 'bg-[#16804A] hover:bg-[#11653a]'
@@ -253,7 +253,7 @@ export function InvoicesView({
             <button
               type="button"
               onClick={onCreateNew}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#173B78] px-4 py-2 text-xs font-bold text-white hover:bg-[#102A56]"
             >
               <Icon name="plus-file" className="h-3.5 w-3.5" />
               <span>New Invoice</span>
