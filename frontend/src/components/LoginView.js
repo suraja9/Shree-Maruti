@@ -31,12 +31,12 @@ export function LoginView() {
           <div className="pointer-events-none absolute -bottom-16 -left-16 h-56 w-56 rounded-full bg-white/5" />
 
           <div>
-            <div className="inline-flex rounded-xl bg-white px-4 py-2 shadow-sm">
+            <div className="inline-flex rounded-xl bg-white px-4 py-2.5 shadow-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/shree-maruti-logo.png"
-                alt="Shree Maruti"
-                className="h-10 w-auto object-contain"
+                alt="Urbee Associates"
+                className="h-16 w-auto object-contain"
               />
             </div>
 

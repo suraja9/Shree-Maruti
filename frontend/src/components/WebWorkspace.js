@@ -48,8 +48,8 @@ export function WebWorkspace() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/shree-maruti-logo.png"
-            alt="Shree Maruti"
-            className="mx-auto mb-2 h-12 w-auto"
+            alt="Urbee Associates"
+            className="mx-auto mb-2 h-16 w-auto object-contain"
           />
           <p className="text-xs font-semibold text-slate-500">
             Loading Shree Maruti Billing...
@@ -127,12 +127,12 @@ export function WebWorkspace() {
         }`}
       >
         <div className="border-b-4 border-[#D7192D] bg-[#133267] px-5 py-5">
-          <div className="inline-flex rounded-xl bg-white px-3.5 py-2 shadow-sm">
+          <div className="inline-flex rounded-xl bg-white px-4 py-2.5 shadow-sm">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/shree-maruti-logo.png"
-              alt="Shree Maruti"
-              className="h-9 w-auto object-contain"
+              alt="Urbee Associates"
+              className="h-14 w-auto object-contain"
             />
           </div>
           <p className="mt-2.5 text-[10px] font-bold uppercase tracking-widest text-slate-300">

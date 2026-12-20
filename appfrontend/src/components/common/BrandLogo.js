@@ -4,10 +4,10 @@ import { colors, radii, shadows } from '../../theme/tokens';
 const LOGO_ASSET = require('../../../assets/shree-maruti-logo.png');
 
 const SIZES = {
-  xs: { width: 76, height: 38 },
-  sm: { width: 96, height: 48 },
-  md: { width: 144, height: 73 },
-  lg: { width: 184, height: 93 },
+  xs: { width: 48, height: 51 },
+  sm: { width: 68, height: 72 },
+  md: { width: 102, height: 108 },
+  lg: { width: 132, height: 140 },
 };
 
 export function BrandLogo({ size = 'md', framed = false, style }) {
@@ -27,7 +27,7 @@ export function BrandLogo({ size = 'md', framed = false, style }) {
           source={LOGO_ASSET}
           style={dims}
           resizeMode="contain"
-          accessibilityLabel="Shree Maruti Logo"
+          accessibilityLabel="Urbee Associates Logo"
         />
       </View>
     );
@@ -38,7 +38,7 @@ export function BrandLogo({ size = 'md', framed = false, style }) {
       source={LOGO_ASSET}
       style={[dims, style]}
       resizeMode="contain"
-      accessibilityLabel="Shree Maruti Logo"
+      accessibilityLabel="Urbee Associates Logo"
     />
   );
 }

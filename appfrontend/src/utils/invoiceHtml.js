@@ -139,7 +139,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
       background: #FFFFFF;
     }
     .company-logo {
-      height: 38px;
+      height: 56px;
       width: auto;
       display: block;
       margin: 0 auto 7px;
@@ -343,7 +343,7 @@ export function buildInvoicePdfHtml(invoice, settings) {
     <div class="header-box">
       <div class="banner">TAX INVOICE</div>
       <div class="company-block">
-        <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Shree Maruti" class="company-logo" />
+        <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Urbee Associates" class="company-logo" />
         <div class="company-heading">${escapeHtml(headingLine)}</div>
         <div class="company-address">${escapeHtml(company.address)}</div>
         <div class="company-tax">

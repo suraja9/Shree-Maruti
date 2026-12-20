@@ -63,7 +63,7 @@ export function WebAppProvider({ children }) {
             company: { ...DEFAULT_SETTINGS.company, ...(saved.settings.company || {}) },
             bank: { ...DEFAULT_SETTINGS.bank, ...(saved.settings.bank || {}) },
             invoice: { ...DEFAULT_SETTINGS.invoice, ...(saved.settings.invoice || {}) },
-            apiConfig: { ...DEFAULT_SETTINGS.apiConfig, ...(saved.settings.apiConfig || {}) },
+            apiConfig: { ...(saved.settings.apiConfig || {}), ...DEFAULT_SETTINGS.apiConfig },
           });
         }
         if (Array.isArray(saved.customers)) setCustomers(saved.customers);

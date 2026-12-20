@@ -19,7 +19,7 @@ const settingsSchema = new mongoose.Schema(
       stateCode: { type: String, default: '18' },
       stateName: { type: String, default: 'Assam' },
       phone: { type: String, default: '+91 98640 00000' },
-      email: { type: String, default: 'billing@shreemaruti.example' },
+      email: { type: String, default: 'accounts@shreemaruti.com' },
     },
     bank: {
       accountName: { type: String, default: 'Shree Maruti' },

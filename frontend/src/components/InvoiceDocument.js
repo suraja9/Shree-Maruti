@@ -45,8 +45,8 @@ export function InvoiceDocument({ invoice, settings }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/shree-maruti-logo.png"
-            alt="Shree Maruti"
-            className="mx-auto mb-2 h-10 w-auto object-contain"
+            alt="Urbee Associates"
+            className="mx-auto mb-2 h-16 w-auto object-contain"
           />
           <p className="text-sm font-bold uppercase text-slate-900">{headingLine}</p>
           <p className="mt-1 text-xs uppercase text-slate-600">{company.address}</p>

@@ -172,7 +172,7 @@ export async function exportReportPdf(reportData, companyName = 'SHREE MARUTI') 
 
   const html = `
   <html><body style="font-family: Arial; margin: 24px; color: #1E293B;">
-    <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Shree Maruti" style="height:48px; width:auto; display:block; margin-bottom:8px;" />
+    <img src="${SHREE_MARUTI_LOGO_DATA_URI}" alt="Urbee Associates" style="height:56px; width:auto; display:block; margin-bottom:8px;" />
     <h2 style="color:#173B78; margin-bottom:4px;">${companyName} — Invoiced Revenue & GST Summary</h2>
     <p style="color:#64748B; font-size:12px;">Note: Figures represent invoiced revenue, not confirmed cash received.</p>
     <p><strong>Invoices:</strong> ${taxSummary.invoiceCount || 0} &nbsp;|&nbsp;

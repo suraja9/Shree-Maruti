@@ -100,7 +100,7 @@ export function buildPrintableInvoiceHtml(
     .header-box { border: 1px solid #CBD5E1; margin-bottom: 14px; }
     .banner { background: #173B78; color: #FFFFFF; text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 1px; padding: 10px 14px; }
     .company-block { text-align: center; padding: 12px 16px 14px; }
-    .company-logo { height: 38px; width: auto; display: block; margin: 0 auto 6px; }
+    .company-logo { height: 56px; width: auto; display: block; margin: 0 auto 6px; }
     .company-heading { font-size: 13px; font-weight: 700; color: #0F172A; text-transform: uppercase; margin-bottom: 4px; }
     .company-address { font-size: 10px; color: #334155; text-transform: uppercase; margin-bottom: 3px; }
     .company-tax { font-size: 10.5px; font-weight: 700; color: #1E293B; }
@@ -140,7 +140,7 @@ export function buildPrintableInvoiceHtml(
   <div class="header-box">
     <div class="banner">TAX INVOICE</div>
     <div class="company-block">
-      <img src="${escapeHtml(logoUrl)}" alt="Shree Maruti" class="company-logo" />
+      <img src="${escapeHtml(logoUrl)}" alt="Urbee Associates" class="company-logo" />
       <div class="company-heading">${escapeHtml(headingLine)}</div>
       <div class="company-address">${escapeHtml(company.address)}</div>
       <div class="company-tax">GSTIN No: ${escapeHtml(company.gstin)} &nbsp;|&nbsp; Company's PAN: ${escapeHtml(company.pan)}</div>
