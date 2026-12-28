@@ -5,6 +5,7 @@ import { AppButton } from '../../components/common/AppButton';
 import { PaymentConfirmModal } from '../../components/common/PaymentConfirmModal';
 import { StateMessage } from '../../components/common/StateMessage';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
+import { EmailInvoiceButton } from '../../components/invoice/SendInvoiceEmailModal';
 import { useApp } from '../../hooks/useApp';
 import {
   generateOrDownloadInvoicePdf,
@@ -224,6 +225,7 @@ export function InvoiceDetailsScreen({ route, navigation }) {
             style={styles.colBtn}
           />
         </View>
+        <EmailInvoiceButton invoice={invoice} />
 
         <AppButton
           title="Duplicate Invoice"

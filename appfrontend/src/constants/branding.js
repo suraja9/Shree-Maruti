@@ -34,3 +34,22 @@ export const SHIPMENT_MODES = ['AIR', 'SURFACE'];
 export const SHIPMENT_REMARKS = ['DOX', 'NON DOX'];
 export const INVOICE_STATUSES = ['DRAFT', 'FINALIZED', 'SENT', 'CANCELLED'];
 export const PAYMENT_STATUSES = ['PAID', 'UNPAID'];
+
+export const DEFAULT_RECEIPT_SETTINGS = {
+  prefix: '',
+  nextSequence: 16,
+  paddingLength: 3,
+  issuerName: 'URBEE ASSOCIATES',
+  channelPartnerLine: 'Authorized Channel Partner of Shree Maruti Courier',
+  address: 'MM Market, Beltola Tiniali, Below Bank of India, Guwahati, Pin - 781028',
+  copyLabel: 'CUSTOMER COPY',
+  footerNote: '* Subject to realization of payment. Thank you for your business.',
+};
+
+export const RECEIPT_PAYMENT_MODES = [
+  { label: 'UPI', value: 'UPI' },
+  { label: 'Cash', value: 'CASH' },
+  { label: 'Bank Transfer', value: 'BANK_TRANSFER' },
+  { label: 'Cheque', value: 'CHEQUE' },
+  { label: 'Other', value: 'OTHER' },
+];

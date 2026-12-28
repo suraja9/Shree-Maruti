@@ -16,6 +16,7 @@ import { CreateInvoiceScreen } from '../screens/invoices/CreateInvoiceScreen';
 import { InvoiceDetailsScreen } from '../screens/invoices/InvoiceDetailsScreen';
 import { InvoiceHistoryScreen } from '../screens/invoices/InvoiceHistoryScreen';
 import { ClientLedgerScreen } from '../screens/ledger/ClientLedgerScreen';
+import { MoneyReceiptsScreen } from '../screens/receipts/MoneyReceiptsScreen';
 import { ReportsScreen } from '../screens/reports/ReportsScreen';
 import { SettingsScreen } from '../screens/settings/SettingsScreen';
 import { colors, shadows } from '../theme/tokens';
@@ -209,6 +210,11 @@ export function AppNavigator() {
               name="ClientLedger"
               component={ClientLedgerScreen}
               options={{ title: 'Client Ledger' }}
+            />
+            <Stack.Screen
+              name="MoneyReceipts"
+              component={MoneyReceiptsScreen}
+              options={{ title: 'Money Receipts' }}
             />
             <Stack.Screen
               name="Settings"

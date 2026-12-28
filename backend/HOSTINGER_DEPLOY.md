@@ -14,6 +14,11 @@ NODE_ENV=production
 HOST=0.0.0.0
 MONGODB_URI=<your MongoDB Atlas connection string>
 MONGODB_DB_NAME=Shreemaruti
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_USER=urbee.associate@gmail.com
+SMTP_PASS=<your 16-char Gmail App Password>
+MAIL_FROM=Urbee Associates <urbee.associate@gmail.com>
 CORS_ORIGIN=
 ```
 > Leave `CORS_ORIGIN` empty while testing both Netlify and mobile APK, or set it to comma-separated domains once deployed (e.g. `https://your-site.netlify.app`). Hostinger sets `PORT` automatically.

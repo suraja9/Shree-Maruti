@@ -18,6 +18,7 @@ import { isPositiveNumber, isValidGstin } from '@/lib/validators';
 import { BulkExcelImportModal } from './BulkExcelImportModal';
 import { Icon } from './Icons';
 import { InvoiceDocument } from './InvoiceDocument';
+import { SendInvoiceEmailModal } from './SendInvoiceEmailModal';
 
 function createEmptyRow(defaultDate, index) {
   return {
@@ -44,6 +45,7 @@ export function CreateInvoiceView({
     customers,
     saveCustomer,
     saveInvoice,
+    sendInvoiceEmail,
     getNextInvoiceNumber,
   } = useWebApp();
   const fileInputRef = useRef(null);
@@ -180,6 +182,8 @@ export function CreateInvoiceView({
   const [errorMsg, setErrorMsg] = useState('');
   const [bulkSuccessMsg, setBulkSuccessMsg] = useState('');
   const [excelImportState, setExcelImportState] = useState(null); // { parsed, fileName }
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [savedForEmail, setSavedForEmail] = useState(null);
 
   const activeCustomers = useMemo(
     () => customers.filter((c) => c.isActive),
@@ -422,6 +426,8 @@ export function CreateInvoiceView({
 
   if (step === 'PREVIEW') {
     const previewInvoice = buildPayload(isEditingDraft ? 'DRAFT' : 'FINALIZED');
+    const selectedCustomerObj = customers.find((c) => c.id === customerId);
+    const defaultRecipient = selectedCustomerObj?.email || '';
     return (
       <div className="space-y-4">
         <div className="flex flex-col justify-between gap-3 rounded-xl bg-[#EBF0F8] px-4 py-3 lg:flex-row lg:items-center">
@@ -455,10 +461,48 @@ export function CreateInvoiceView({
             >
               Finalize &amp; Save Invoice
             </button>
+            <button
+              type="button"
+              onClick={() => setEmailModalOpen(true)}
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#16804A] px-4 py-2 text-xs font-bold text-white hover:bg-[#11653A]"
+            >
+              <Icon name="mail" className="h-3.5 w-3.5" />
+              <span>Finalize &amp; Email PDF</span>
+            </button>
           </div>
         </div>
 
         <InvoiceDocument invoice={previewInvoice} settings={settings} />
+
+        {emailModalOpen ? (
+          <SendInvoiceEmailModal
+            key={`create-email-${previewInvoice.invoiceNumber}`}
+            isOpen={emailModalOpen}
+            invoice={previewInvoice}
+            defaultRecipient={defaultRecipient}
+            confirmLabel="Finalize & Email PDF"
+            onClose={() => {
+              setEmailModalOpen(false);
+              if (savedForEmail && onSaved) {
+                onSaved(savedForEmail);
+              }
+            }}
+            onSend={async (emailPayload) => {
+              const targetInvoice =
+                savedForEmail ||
+                saveInvoice(
+                  buildPayload('FINALIZED'),
+                  isEditingDraft ? editInvoice.id : null
+                );
+              if (!savedForEmail) {
+                setSavedForEmail(targetInvoice);
+              }
+              const res = await sendInvoiceEmail(targetInvoice, emailPayload);
+              setEmailModalOpen(false);
+              if (onSaved) onSaved(res?.invoice || targetInvoice);
+            }}
+          />
+        ) : null}
       </div>
     );
   }

@@ -39,6 +39,8 @@ const invoiceSchema = new mongoose.Schema(
       default: 'UNPAID',
     },
     paidAt: { type: String, default: null },
+    lastEmailedAt: { type: String, default: null },
+    lastEmailedTo: { type: String, default: '' },
     taxConfig: {
       taxMode: { type: String, enum: ['CGST_SGST', 'IGST'], default: 'CGST_SGST' },
       cgstRate: { type: Number, default: 9 },

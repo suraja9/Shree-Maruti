@@ -8,7 +8,8 @@ export function getDefaultApiUrl() {
 async function requestJson(baseUrl, path, options = {}) {
   const cleanBase = (baseUrl || getDefaultApiUrl()).trim().replace(/\/+$/, '');
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const timeoutMs = Number(options.timeoutMs) > 0 ? Number(options.timeoutMs) : 8000;
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(`${cleanBase}${path}`, {
@@ -87,6 +88,14 @@ export function updateV1Invoice(baseUrl, id, payload) {
   });
 }
 
+export function sendV1InvoiceEmail(baseUrl, id, payload) {
+  return requestJson(baseUrl, `/api/v1/invoices/${encodeURIComponent(id)}/send-email`, {
+    method: 'POST',
+    timeoutMs: 25000,
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchV1LedgerPayments(baseUrl) {
   return requestJson(baseUrl, '/api/v1/ledger/payments');
 }
@@ -102,4 +111,45 @@ export function deleteV1LedgerPayment(baseUrl, id) {
   return requestJson(baseUrl, `/api/v1/ledger/payments/${id}`, {
     method: 'DELETE',
   });
+}
+
+export function fetchV1Receipts(baseUrl) {
+  return requestJson(baseUrl, '/api/v1/receipts');
+}
+
+export function fetchV1NextReceiptNumber(baseUrl) {
+  return requestJson(baseUrl, '/api/v1/receipts/next-number');
+}
+
+export function createV1Receipt(baseUrl, payload) {
+  return requestJson(baseUrl, '/api/v1/receipts', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateV1Receipt(baseUrl, id, payload) {
+  return requestJson(baseUrl, `/api/v1/receipts/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteV1Receipt(baseUrl, id) {
+  return requestJson(baseUrl, `/api/v1/receipts/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+}
+
+export function sendV1ReceiptEmail(baseUrl, id, payload) {
+  return requestJson(baseUrl, `/api/v1/receipts/${encodeURIComponent(id)}/send-email`, {
+    method: 'POST',
+    timeoutMs: 25000,
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getV1ReceiptPdfUrl(baseUrl, id) {
+  const cleanBase = (baseUrl || getDefaultApiUrl()).trim().replace(/\/+$/, '');
+  return `${cleanBase}/api/v1/receipts/${encodeURIComponent(id)}/pdf`;
 }

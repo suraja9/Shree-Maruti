@@ -9,6 +9,7 @@ export function SettingsView() {
   const [company, setCompany] = useState(settings.company);
   const [bank, setBank] = useState(settings.bank);
   const [invoiceCfg, setInvoiceCfg] = useState(settings.invoice);
+  const [receiptCfg, setReceiptCfg] = useState(settings.receipt || {});
   const [savedMsg, setSavedMsg] = useState('');
 
   const handleSaveAll = (e) => {
@@ -22,6 +23,11 @@ export function SettingsView() {
         defaultCgstRate: Number(invoiceCfg.defaultCgstRate) || 0,
         defaultSgstRate: Number(invoiceCfg.defaultSgstRate) || 0,
         defaultIgstRate: Number(invoiceCfg.defaultIgstRate) || 0,
+      },
+      receipt: {
+        ...receiptCfg,
+        nextSequence: Number(receiptCfg.nextSequence) || 1,
+        paddingLength: Number(receiptCfg.paddingLength) || 3,
       },
     });
     setSavedMsg('Settings saved successfully.');
@@ -268,6 +274,102 @@ export function SettingsView() {
                 value={invoiceCfg.defaultSgstRate}
                 onChange={(e) =>
                   setInvoiceCfg((p) => ({ ...p, defaultSgstRate: e.target.value }))
+                }
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2"
+              />
+            </div>
+          </div>
+        </section>
+
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          <h3 className="mb-4 text-sm font-bold text-[#173B78]">
+            Money Receipt Sequence &amp; Template
+          </h3>
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div>
+              <label className="mb-1 block font-semibold text-slate-600">
+                Receipt Prefix (Optional)
+              </label>
+              <input
+                type="text"
+                value={receiptCfg.prefix ?? ''}
+                onChange={(e) =>
+                  setReceiptCfg((p) => ({ ...p, prefix: e.target.value }))
+                }
+                placeholder="e.g. MR/"
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-slate-600">
+                Next Receipt Seq #
+              </label>
+              <input
+                type="number"
+                value={receiptCfg.nextSequence ?? 16}
+                onChange={(e) =>
+                  setReceiptCfg((p) => ({ ...p, nextSequence: e.target.value }))
+                }
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-slate-600">
+                Receipt Issuer Header
+              </label>
+              <input
+                type="text"
+                value={receiptCfg.issuerName ?? 'URBEE ASSOCIATES'}
+                onChange={(e) =>
+                  setReceiptCfg((p) => ({ ...p, issuerName: e.target.value }))
+                }
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block font-semibold text-slate-600">
+                Copy Badge Label
+              </label>
+              <input
+                type="text"
+                value={receiptCfg.copyLabel ?? 'CUSTOMER COPY'}
+                onChange={(e) =>
+                  setReceiptCfg((p) => ({ ...p, copyLabel: e.target.value }))
+                }
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="mb-1 block font-semibold text-slate-600">
+                Channel Partner Sub-heading
+              </label>
+              <input
+                type="text"
+                value={
+                  receiptCfg.channelPartnerLine ??
+                  'Authorized Channel Partner of Shree Maruti Courier'
+                }
+                onChange={(e) =>
+                  setReceiptCfg((p) => ({
+                    ...p,
+                    channelPartnerLine: e.target.value,
+                  }))
+                }
+                className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="mb-1 block font-semibold text-slate-600">
+                Receipt Address Line
+              </label>
+              <input
+                type="text"
+                value={
+                  receiptCfg.address ??
+                  'MM Market, Beltola Tiniali, Below Bank of India, Guwahati, Pin - 781028'
+                }
+                onChange={(e) =>
+                  setReceiptCfg((p) => ({ ...p, address: e.target.value }))
                 }
                 className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2"
               />

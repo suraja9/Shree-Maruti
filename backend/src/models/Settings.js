@@ -42,6 +42,26 @@ const settingsSchema = new mongoose.Schema(
         default: 'Subject to Guwahati Jurisdiction. E. & O.E.',
       },
     },
+    receipt: {
+      prefix: { type: String, default: '' },
+      nextSequence: { type: Number, default: 16 },
+      paddingLength: { type: Number, default: 3 },
+      issuerName: { type: String, default: 'URBEE ASSOCIATES' },
+      channelPartnerLine: {
+        type: String,
+        default: 'Authorized Channel Partner of Shree Maruti Courier',
+      },
+      address: {
+        type: String,
+        default:
+          'MM Market, Beltola Tiniali, Below Bank of India, Guwahati, Pin - 781028',
+      },
+      copyLabel: { type: String, default: 'CUSTOMER COPY' },
+      footerNote: {
+        type: String,
+        default: '* Subject to realization of payment. Thank you for your business.',
+      },
+    },
   },
   { timestamps: true }
 );

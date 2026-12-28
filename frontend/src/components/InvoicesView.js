@@ -1,5 +1,7 @@
 'use client';
 
+import { EmailInvoiceButton } from './SendInvoiceEmailModal';
+
 import { useMemo, useState } from 'react';
 import { useWebApp } from '@/context/WebAppContext';
 import { getMonthKey, getMonthLabel, parseDDMMYYYY } from '@/lib/date';
@@ -106,6 +108,7 @@ export function InvoicesView({
               <Icon name="printer" className="h-3.5 w-3.5" />
               <span>Print / Save PDF</span>
             </button>
+            <EmailInvoiceButton invoice={selectedInvoice} />
             <button
               type="button"
               onClick={() => onDuplicate(selectedInvoice)}
@@ -197,6 +200,20 @@ export function InvoicesView({
         {selectedInvoice.status !== 'DRAFT' ? (
           <div className="rounded-xl border border-[#173B78]/15 bg-[#EBF0F8] px-4 py-2.5 text-xs font-medium text-[#173B78]">
             This invoice is <strong>{selectedInvoice.status}</strong> and locked from silent edits. Use <strong>Duplicate</strong> to issue a corrected version.
+          </div>
+        ) : null}
+
+        {selectedInvoice.lastEmailedTo ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-900">
+            <span className="inline-flex items-center gap-2">
+              <Icon name="mail" className="h-4 w-4 text-[#16804A]" />
+              <span>
+                Last emailed PDF to <strong>{selectedInvoice.lastEmailedTo}</strong>
+                {selectedInvoice.lastEmailedAt
+                  ? ` on ${new Date(selectedInvoice.lastEmailedAt).toLocaleString()}`
+                  : ''}
+              </span>
+            </span>
           </div>
         ) : null}
 

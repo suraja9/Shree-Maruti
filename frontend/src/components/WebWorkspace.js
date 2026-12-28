@@ -9,6 +9,7 @@ import { Icon } from './Icons';
 import { InvoicesView } from './InvoicesView';
 import { LedgerView } from './LedgerView';
 import { LoginView } from './LoginView';
+import { MoneyReceiptsView } from './MoneyReceiptsView';
 import { ReportsView } from './ReportsView';
 import { SettingsView } from './SettingsView';
 
@@ -16,6 +17,7 @@ const WORKSPACE_NAV = [
   { key: 'dashboard', label: 'Dashboard', icon: 'dashboard', desc: 'Overview & KPIs' },
   { key: 'create', label: 'Create Invoice', icon: 'plus-file', desc: 'New courier bill' },
   { key: 'invoices', label: 'Invoices', icon: 'invoices', desc: 'History & PDFs' },
+  { key: 'receipts', label: 'Money Receipts', icon: 'receipt', desc: 'Receipts, Mail & WhatsApp' },
   { key: 'ledger', label: 'Client Ledger', icon: 'ledger', desc: 'Party bills & payments' },
 ];
 
@@ -262,6 +264,8 @@ export function WebWorkspace() {
           {activeTab === 'ledger' ? (
             <LedgerView onOpenInvoice={openInvoiceDetails} />
           ) : null}
+
+          {activeTab === 'receipts' ? <MoneyReceiptsView /> : null}
 
           {activeTab === 'customers' ? <CustomersView /> : null}
           {activeTab === 'reports' ? <ReportsView /> : null}

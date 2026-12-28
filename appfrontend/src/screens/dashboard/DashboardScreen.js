@@ -308,6 +308,21 @@ export function DashboardScreen({ navigation }) {
                 </Pressable>
                 <Pressable
                   style={[styles.quickChip, shadows.card]}
+                  onPress={() => navigation.navigate('MoneyReceipts')}
+                >
+                  <View style={styles.quickChipIcon}>
+                    <MaterialCommunityIcons
+                      name="receipt-text-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.quickChipText} numberOfLines={1}>
+                    Money Receipts
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.quickChip, shadows.card]}
                   onPress={() =>
                     navigation.navigate('CustomerForm', { mode: 'create' })
                   }
@@ -336,6 +351,21 @@ export function DashboardScreen({ navigation }) {
                   </View>
                   <Text style={styles.quickChipText} numberOfLines={1}>
                     GST Reports
+                  </Text>
+                </Pressable>
+                <Pressable
+                  style={[styles.quickChip, shadows.card]}
+                  onPress={() => navigation.navigate('Settings')}
+                >
+                  <View style={styles.quickChipIcon}>
+                    <MaterialCommunityIcons
+                      name="cog-outline"
+                      size={18}
+                      color={colors.primary}
+                    />
+                  </View>
+                  <Text style={styles.quickChipText} numberOfLines={1}>
+                    Settings
                   </Text>
                 </Pressable>
               </View>

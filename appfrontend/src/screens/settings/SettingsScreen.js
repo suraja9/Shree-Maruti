@@ -28,6 +28,7 @@ export function SettingsScreen() {
   const [company, setCompany] = useState(settings.company);
   const [bank, setBank] = useState(settings.bank);
   const [invoiceCfg, setInvoiceCfg] = useState(settings.invoice);
+  const [receiptCfg, setReceiptCfg] = useState(settings.receipt || {});
   const [saving, setSaving] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -38,6 +39,7 @@ export function SettingsScreen() {
     setCompany(settings.company);
     setBank(settings.bank);
     setInvoiceCfg(settings.invoice);
+    setReceiptCfg(settings.receipt || {});
   }, [settings]);
 
   const handleSaveSettings = async () => {
@@ -61,6 +63,11 @@ export function SettingsScreen() {
           defaultCgstRate: Number(invoiceCfg.defaultCgstRate) || 0,
           defaultSgstRate: Number(invoiceCfg.defaultSgstRate) || 0,
           defaultIgstRate: Number(invoiceCfg.defaultIgstRate) || 0,
+        },
+        receipt: {
+          ...receiptCfg,
+          nextSequence: Number(receiptCfg.nextSequence) || 1,
+          paddingLength: Number(receiptCfg.paddingLength) || 3,
         },
       });
       Alert.alert('Saved', 'Business & invoice settings updated.');
@@ -310,6 +317,43 @@ export function SettingsScreen() {
               setInvoiceCfg((p) => ({ ...p, defaultIgstRate: v }))
             }
             keyboardType="decimal-pad"
+          />
+        </View>
+
+        {/* MONEY RECEIPT SEQUENCE SETTINGS */}
+        <View style={[styles.card, shadows.card]}>
+          <Text style={styles.cardTitle}>Money Receipt Sequence &amp; Template</Text>
+          <View style={styles.twoCol}>
+            <View style={styles.col}>
+              <AppInput
+                label="Receipt Prefix"
+                value={receiptCfg.prefix ?? ''}
+                onChangeText={(v) => setReceiptCfg((p) => ({ ...p, prefix: v }))}
+                placeholder="Optional (e.g. MR/)"
+              />
+            </View>
+            <View style={styles.col}>
+              <AppInput
+                label="Next Receipt Seq #"
+                value={String(receiptCfg.nextSequence ?? 16)}
+                onChangeText={(v) =>
+                  setReceiptCfg((p) => ({ ...p, nextSequence: v }))
+                }
+                keyboardType="number-pad"
+              />
+            </View>
+          </View>
+          <AppInput
+            label="Receipt Issuer Header"
+            value={receiptCfg.issuerName ?? 'URBEE ASSOCIATES'}
+            onChangeText={(v) =>
+              setReceiptCfg((p) => ({ ...p, issuerName: v }))
+            }
+          />
+          <AppInput
+            label="Copy Label"
+            value={receiptCfg.copyLabel ?? 'CUSTOMER COPY'}
+            onChangeText={(v) => setReceiptCfg((p) => ({ ...p, copyLabel: v }))}
           />
         </View>
 

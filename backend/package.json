@@ -17,6 +17,8 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
-    "mongoose": "^9.13.4"
+    "mongoose": "^9.13.4",
+    "nodemailer": "^11.4.1",
+    "pdfkit": "^0.21.0"
   }
 }

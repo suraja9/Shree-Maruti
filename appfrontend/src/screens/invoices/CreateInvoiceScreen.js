@@ -20,12 +20,14 @@ import { DatePickerField } from '../../components/forms/DatePickerField';
 import { SelectModalField } from '../../components/forms/SelectModalField';
 import { BulkExcelImportModal } from '../../components/invoice/BulkExcelImportModal';
 import { InvoicePreviewDocument } from '../../components/invoice/InvoicePreviewDocument';
+import { SendInvoiceEmailModal } from '../../components/invoice/SendInvoiceEmailModal';
 import { ShipmentCard } from '../../components/invoice/ShipmentCard';
 import { useApp } from '../../hooks/useApp';
 import { listCustomers } from '../../services/customer/customerService';
 import {
   createInvoice,
   getNextInvoiceNumber,
+  sendInvoiceEmail,
   updateInvoice,
 } from '../../services/invoice/invoiceService';
 import { colors, radii, shadows, spacing } from '../../theme/tokens';
@@ -181,6 +183,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
   const [submitting, setSubmitting] = useState(false);
   const [excelImportState, setExcelImportState] = useState(null);
   const [shipmentPage, setShipmentPage] = useState(1);
+  const [emailModalVisible, setEmailModalVisible] = useState(false);
+  const [savedForEmail, setSavedForEmail] = useState(null);
 
   useEffect(() => {
     let mounted = true;
@@ -510,6 +514,8 @@ export function CreateInvoiceScreen({ route, navigation }) {
 
   if (step === 'PREVIEW') {
     const previewInvoice = buildPayload(isEditingDraft ? 'DRAFT' : 'FINALIZED');
+    const selectedCustomerObj = customers.find((c) => c.id === customerId);
+    const defaultRecipient = selectedCustomerObj?.email || '';
     return (
       <ScrollView style={styles.container} contentContainerStyle={styles.content}>
         <View style={styles.previewBanner}>
@@ -546,7 +552,54 @@ export function CreateInvoiceScreen({ route, navigation }) {
             onPress={() => handleSubmitInvoice('FINALIZED')}
             loading={submitting}
           />
+          <AppButton
+            title="Finalize & Email PDF"
+            icon="email-fast-outline"
+            variant="success"
+            onPress={() => setEmailModalVisible(true)}
+            disabled={submitting}
+          />
         </View>
+
+        <SendInvoiceEmailModal
+          visible={emailModalVisible}
+          invoice={previewInvoice}
+          defaultRecipient={defaultRecipient}
+          confirmLabel="Finalize & Email PDF"
+          onClose={() => {
+            setEmailModalVisible(false);
+            if (savedForEmail) {
+              navigation.replace('InvoiceDetails', { invoiceId: savedForEmail.id });
+            }
+          }}
+          onSend={async (emailPayload) => {
+            const payload = buildPayload('FINALIZED');
+            let targetInvoice = savedForEmail;
+            if (!targetInvoice) {
+              targetInvoice =
+                isEditingDraft && editInvoice?.id
+                  ? await updateInvoice(editInvoice.id, payload)
+                  : await createInvoice(payload);
+              setSavedForEmail(targetInvoice);
+              bumpDataVersion();
+            }
+            const res = await sendInvoiceEmail(targetInvoice, emailPayload);
+            setEmailModalVisible(false);
+            bumpDataVersion();
+            const finalInv = res?.invoice || targetInvoice;
+            Alert.alert(
+              'Invoice Finalized & Emailed',
+              `Invoice ${finalInv.invoiceNumber} has been saved and emailed to ${emailPayload.to}.`,
+              [
+                {
+                  text: 'View Invoice',
+                  onPress: () =>
+                    navigation.replace('InvoiceDetails', { invoiceId: finalInv.id }),
+                },
+              ]
+            );
+          }}
+        />
       </ScrollView>
     );
   }

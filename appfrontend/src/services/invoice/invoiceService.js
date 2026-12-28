@@ -16,6 +16,28 @@ import {
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+export async function sendInvoiceEmail(invoice, { to, cc = '', subject = '', message = '' } = {}) {
+  if (!invoice || !invoice.id) {
+    throw new Error('Invoice details are missing.');
+  }
+  const { useMockMode } = getApiConnectionState();
+  if (useMockMode) {
+    throw new Error('Email sending requires live backend connection.');
+  }
+  const response = await apiClient.post(
+    `${API_ENDPOINTS.INVOICES}/${encodeURIComponent(invoice.id)}/send-email`,
+    {
+      to,
+      cc,
+      subject,
+      message,
+      invoiceSnapshot: invoice,
+    },
+    { timeout: 25000 }
+  );
+  return response.data;
+}
+
 export async function getNextInvoiceNumber() {
   const { useMockMode } = getApiConnectionState();
   if (!useMockMode) {

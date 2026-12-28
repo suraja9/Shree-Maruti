@@ -36,6 +36,7 @@ export async function updateSettings(updatedSettings) {
     company: { ...mockStore.settings.company, ...(updatedSettings.company || {}) },
     bank: { ...mockStore.settings.bank, ...(updatedSettings.bank || {}) },
     invoice: { ...mockStore.settings.invoice, ...(updatedSettings.invoice || {}) },
+    receipt: { ...mockStore.settings.receipt, ...(updatedSettings.receipt || {}) },
     apiConfig: { ...mockStore.settings.apiConfig, ...(updatedSettings.apiConfig || {}) },
   };
   return JSON.parse(JSON.stringify(mockStore.settings));

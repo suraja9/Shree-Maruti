@@ -27,6 +27,16 @@ export const DEFAULT_SETTINGS = {
     defaultIgstRate: 18,
     termsNote: 'Subject to Guwahati Jurisdiction. E. & O.E.',
   },
+  receipt: {
+    prefix: '',
+    nextSequence: 16,
+    paddingLength: 3,
+    issuerName: 'URBEE ASSOCIATES',
+    channelPartnerLine: 'Authorized Channel Partner of Shree Maruti Courier',
+    address: 'MM Market, Beltola Tiniali, Below Bank of India, Guwahati, Pin - 781028',
+    copyLabel: 'CUSTOMER COPY',
+    footerNote: '* Subject to realization of payment. Thank you for your business.',
+  },
   apiConfig: {
     baseUrl:
       process.env.NEXT_PUBLIC_API_URL?.trim() ||
@@ -40,3 +50,5 @@ export const INITIAL_CUSTOMERS = [];
 export const INITIAL_INVOICES = [];
 
 export const INITIAL_LEDGER_PAYMENTS = [];
+
+export const INITIAL_RECEIPTS = [];
